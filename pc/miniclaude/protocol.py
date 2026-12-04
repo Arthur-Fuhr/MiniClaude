@@ -1,0 +1,42 @@
+"""Mensagens trocadas com o ESP32: um JSON compacto por linha."""
+from __future__ import annotations
+
+import json
+from typing import Literal
+
+PROJ_MAX = 16
+SID_LEN = 8
+
+
+def _encode(obj: dict) -> bytes:
+    return (json.dumps(obj, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def usage_msg(h5: int | None, wk: int | None, tok: int, rst: int | None) -> bytes:
+    return _encode({"t": "usage", "h5": h5, "wk": wk, "tok": tok, "rst": rst})
+
+
+def alert_msg(kind: Literal["done", "waiting"], proj: str, sid: str) -> bytes:
+    return _encode({"t": "alert", "kind": kind, "proj": proj[:PROJ_MAX], "sid": sid[:SID_LEN]})
+
+
+def clear_msg(sid: str) -> bytes:
+    return _encode({"t": "clear", "sid": sid[:SID_LEN]})
+
+
+def now_msg(state: Literal["working", "idle", "waiting"]) -> bytes:
+    return _encode({"t": "now", "state": state})
+
+
+def time_msg(epoch: int, tz: int) -> bytes:
+    return _encode({"t": "time", "epoch": epoch, "tz": tz})
+
+
+def parse_device_line(line: bytes) -> dict | None:
+    try:
+        obj = json.loads(line.decode("utf-8").strip())
+    except (UnicodeDecodeError, ValueError):
+        return None
+    if isinstance(obj, dict) and "t" in obj:
+        return obj
+    return None

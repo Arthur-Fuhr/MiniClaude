@@ -1,0 +1,55 @@
+"""Servidor HTTP local que recebe os eventos dos ganchos (hook.py)."""
+from __future__ import annotations
+
+import json
+import socket
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Callable
+
+HOST = "127.0.0.1"
+PORT = 47777
+
+
+class _ExclusiveServer(ThreadingHTTPServer):
+    # No Windows, SO_REUSEADDR deixa outro processo usar a mesma porta: aí dois daemons
+    # brigariam pelo aparelho. Bind exclusivo garante "já está rodando".
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def start_hook_server(on_event: Callable[[dict], None], port: int = PORT) -> ThreadingHTTPServer:
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            if self.path != "/event":
+                self.send_response(404)
+                self.end_headers()
+                return
+            # Só JSON: um site aberto no navegador não consegue mandar isso sem preflight.
+            if (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json":
+                self.send_response(415)
+                self.end_headers()
+                return
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                event = json.loads(self.rfile.read(n))
+                if not isinstance(event, dict):
+                    raise ValueError
+            except ValueError:
+                self.send_response(400)
+                self.end_headers()
+                return
+            on_event(event)
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    srv = _ExclusiveServer((HOST, port), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
