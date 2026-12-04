@@ -61,6 +61,19 @@ def renew_msg(window: Literal["5h", "wk"]) -> bytes:
     return _encode({"t": "renew", "w": window})
 
 
+def apps_msg(on: list[str]) -> bytes:
+    """Apps opcionais instalados no PC (ex.: ["cs2"]): o menu do aparelho só mostra esses."""
+    return _encode({"t": "apps", "on": list(on)})
+
+
+def cs2_msg(fields: dict, left_ms: int | None) -> bytes:
+    """Estado do CS2 (campos curtos, ver plugins/cs2.py). left = ms até a bomba explodir."""
+    msg = {"t": "cs2", **fields}
+    if left_ms is not None:
+        msg["left"] = left_ms
+    return _encode(msg)
+
+
 def parse_device_line(line: bytes) -> dict | None:
     try:
         obj = json.loads(line.decode("utf-8").strip())
