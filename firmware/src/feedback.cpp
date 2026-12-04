@@ -96,7 +96,66 @@ static uint32_t renew_tone(uint32_t now_ms) {
     return 0;
 }
 
+static Cs2Overlay bomb_ov = Cs2Overlay::None;
+static Cs2Overlay bomb_prev = Cs2Overlay::None;
+static uint32_t bomb_left = 0;
+static bool bomb_quiet = false;
+static uint32_t bomb_next_beep = 0;  // quando toca o próximo bip
+static uint32_t bomb_beep_at = 0;    // quando tocou o último
+static uint32_t bomb_ov_start = 0;   // quando a tela atual (desarmada/explodiu) começou
+
+void feedback_set_bomb(Cs2Overlay ov, uint32_t left_ms, bool quiet) {
+    bomb_ov = ov;
+    bomb_left = left_ms;
+    bomb_quiet = quiet;
+}
+
+// Bomba: bip curto que acelera e LED vermelho piscando junto; desarmada = verde e duas
+// notinhas; explodiu = vermelho e um som grave. Devolve a frequência a tocar (0 = nada).
+static uint32_t bomb_feedback(uint32_t now_ms) {
+    if (bomb_ov != bomb_prev) {
+        bomb_prev = bomb_ov;
+        bomb_ov_start = now_ms;
+        bomb_next_beep = now_ms;
+    }
+    uint32_t t = now_ms - bomb_ov_start;
+    uint32_t f = 0;
+    switch (bomb_ov) {
+        case Cs2Overlay::Planted: {
+            if ((int32_t)(now_ms - bomb_next_beep) >= 0 && bomb_left > 0) {
+                bomb_beep_at = now_ms;
+                bomb_next_beep = now_ms + cs2_beep_period_ms(bomb_left);
+            }
+            bool on = now_ms - bomb_beep_at < 90;
+            set_led(on ? 255 : 25, 0, 0);
+            if (on) f = bomb_left < 10000 ? 3400 : 2900;
+            break;
+        }
+        case Cs2Overlay::Defused:
+            set_led(0, 255, 0);
+            f = t < 120 ? 1568 : t < 300 ? 2093 : 0;
+            break;
+        case Cs2Overlay::Exploded: {
+            bool on = (now_ms / 150) % 2 == 0;
+            set_led(on ? 255 : 0, on ? 40 : 0, 0);
+            f = t < 600 ? 180 : 0;
+            break;
+        }
+        default:
+            break;
+    }
+    return bomb_quiet ? 0 : f;
+}
+
 void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool connected) {
+    if (bomb_ov != Cs2Overlay::None || bomb_prev != Cs2Overlay::None) {
+        uint32_t f = bomb_feedback(now_ms);
+        if (bomb_ov != Cs2Overlay::None) {
+            if ((int32_t)(click_until - now_ms) > 0) f = beep_freq;  // o clique ainda bipa
+            set_tone(muted ? 0 : f);
+            return;
+        }
+    }
     // Alertas são silenciosos (pedido do usuário): só LED e tela.
     const Alert* a = s.current();
     uint32_t f = (int32_t)(click_until - now_ms) > 0 ? beep_freq : renew_tone(now_ms);

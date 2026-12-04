@@ -17,5 +17,8 @@ void feedback_beep(uint32_t now_ms, uint32_t freq, uint32_t ms);
 void feedback_renew(uint32_t now_ms);
 // Bip curto de clique (o único som do aparelho).
 void feedback_click(uint32_t now_ms);
+// Bomba do CS2 na frente (chamar a cada volta, antes de feedback_update): enquanto ov não é
+// None, LED e som são da bomba. quiet = bips calados (o LED continua).
+void feedback_set_bomb(Cs2Overlay ov, uint32_t left_ms, bool quiet);
 // Entrada: o LED passa vermelho → verde → azul e apaga no fim. t_ms = tempo desde que ligou.
 void feedback_boot(uint32_t t_ms);

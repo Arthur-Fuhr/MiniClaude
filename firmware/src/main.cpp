@@ -29,7 +29,7 @@ static bool asleep = false;
 static Settings cfg;              // Configurações (salvas na memória que não apaga)
 static DoneTimeout done_timeout;  // "Pronto some" sozinho
 static uint8_t renew_seen = 0;    // último "renew" do PC que já bipou
-static AppLauncher launcher(APP_COUNT);  // menu de apps (tela inicial)
+static AppLauncher launcher(1);  // menu de apps (tela inicial); a lista vem de apps_visible
 
 // Aplica as configurações no hardware (som, luz, brilho).
 static void apply_settings() {
@@ -62,6 +62,8 @@ void setup() {
     pinMode(PIN_BUTTON, INPUT_PULLUP);
     feedback_begin();
     settings_load(cfg);
+    apps_visible_update(state.apps_on);
+    launcher.set_apps(apps_visible_count(), 0);
     oled.begin();
     apply_settings();
     Serial.println("{\"t\":\"hello\",\"fw\":\"" FW_VERSION "\"}");
@@ -74,7 +76,17 @@ void loop() {
     bool booting = now - boot_start < BOOT_MS;
     if (booting) idle.touch(now);
 
-    const App& app = *APPS[launcher.current()];
+    // App instalado/removido no PC: o menu muda (o app aberto continua, se ainda existe)
+    const App* front = &app_at(launcher.current());
+    if (apps_visible_update(state.apps_on))
+        launcher.set_apps(apps_visible_count(), apps_visible_pos(front));
+
+    // Bomba do CS2 plantada: tela cheia por cima de tudo (menos config/jogo e alertas)
+    Cs2Overlay bomb = Cs2Overlay::None;
+    if (!booting && (state.apps_on & APP_BIT_CS2)) bomb = cs2_overlay(state.cs2, now);
+    if (bomb != Cs2Overlay::None) idle.touch(now);  // acorda e não dorme
+
+    const App& app = app_at(launcher.current());
     bool open = launcher.is_open();
     bool busy = open && app.busy && app.busy();  // menu de config / jogo: o botão é só dele
     ctx.muted = muted || !cfg.sound_on();  // alto-falante com X também com o volume desligado
@@ -97,19 +109,21 @@ void loop() {
                 muted = !muted;
                 muted_at = now;
             }
+        } else if (bomb != Cs2Overlay::None) {
+            cs2_quiet(state.cs2);  // qualquer aperto cala os bips desta bomba
         } else if (open) {
             if (app.button(ctx, ev, now) == AppResult::Exit) launcher.close(now);
         } else if (ev == ButtonEvent::Short) {
             launcher.click(now);  // próximo app
         } else {
             launcher.hold(now);   // abre o app da frente
-            APPS[launcher.current()]->open(ctx, now);
+            app_at(launcher.current()).open(ctx, now);
         }
         feedback_click(now);  // depois: o bipe já usa o volume novo (desligou, confirma em silêncio)
     }
     if (muted && now - muted_at > MUTE_MS) muted = false;
 
-    const App& cur = *APPS[launcher.current()];
+    const App& cur = app_at(launcher.current());
     if (launcher.is_open() && cur.update && cur.update(ctx, now) == AppResult::Exit) launcher.close(now);
     busy = launcher.is_open() && cur.busy && cur.busy();
     if (busy) idle.touch(now);  // mexendo nas configurações ou jogando: não dorme
@@ -129,18 +143,23 @@ void loop() {
 
     // Entrada animada sem travar: a serial e o botão continuam sendo lidos acima.
     if (booting) feedback_boot(now - boot_start);
-    else feedback_update(state, now, muted, pc_connected(state, now));
+    else {
+        feedback_set_bomb(busy ? Cs2Overlay::None : bomb, cs2_bomb_left_ms(state.cs2, now),
+                          cs2_is_quiet(state.cs2));
+        feedback_update(state, now, muted, pc_connected(state, now));
+    }
 
     if (now - last_draw >= 50) {
         last_draw = now;
         if (booting) {
             ui_boot(oled, now - boot_start);
         } else {
-            // Prioridade: app ocupado (config/jogo) > alerta > descanso > app aberto > menu
+            // Prioridade: app ocupado (config/jogo) > alerta > bomba do CS2 > descanso > app aberto > menu
             oled.clearBuffer();
             oled.setFontMode(1);
             if (busy) cur.draw(oled, ctx, now);
             else if (alert_visible(state, now, booting)) ui_alert(oled, state, now, ctx.muted);
+            else if (bomb != Cs2Overlay::None) cs2_bomb_draw(oled, ctx, now);
             else if (asleep) ui_asleep(oled, now);
             else if (launcher.is_open()) cur.draw(oled, ctx, now);
             else launcher_draw(oled, ctx, launcher, now);

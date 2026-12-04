@@ -40,10 +40,26 @@ struct App {
 };
 
 extern const App APP_CLAUDE;
+extern const App APP_CS2;
 extern const App APP_SETTINGS;
 
+// Todos os apps que existem, na ordem do menu. APP_BITS[i] = bit do app opcional (cs2.h),
+// 0 = sempre aparece. O menu só mostra os opcionais que o PC disse estarem instalados.
 extern const App* const APPS[];
+extern const uint8_t APP_BITS[];
 extern const uint8_t APP_COUNT;
+static constexpr uint8_t MAX_APPS = 8;
+
+// Apps que aparecem agora (índices em APPS). apps_visible_update devolve true se mudou.
+bool apps_visible_update(uint8_t on_mask);
+uint8_t apps_visible_count();
+const App& app_at(uint8_t pos);  // pos = posição no menu (a do AppLauncher)
+int apps_visible_pos(const App* a);  // posição do app no menu, -1 se não aparece
 
 // Desenha o menu de apps (barra de cima com bolinhas + ícone e nome do app da frente).
 void launcher_draw(U8G2& g, AppContext& c, const AppLauncher& l, uint32_t now_ms);
+
+// CS2: bomba em tela cheia (por cima de tudo, como os alertas) e o "calar" dela.
+void cs2_bomb_draw(U8G2& g, AppContext& c, uint32_t now_ms);
+void cs2_quiet(const Cs2& c);     // cala os bips desta bomba
+bool cs2_is_quiet(const Cs2& c);
