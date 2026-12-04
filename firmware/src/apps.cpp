@@ -4,11 +4,12 @@
 #include <stdio.h>
 
 #include "settings_store.h"
+#include "discord.h"
 #include "ui.h"
 
 // Ordem do menu (o primeiro aparece ao ligar).
-const App* const APPS[] = {&APP_CLAUDE, &APP_CS2, &APP_MUSIC, &APP_SETTINGS};
-const uint8_t APP_BITS[] = {0, APP_BIT_CS2, APP_BIT_MUSIC, 0};
+const App* const APPS[] = {&APP_CLAUDE, &APP_CS2, &APP_MUSIC, &APP_DISCORD, &APP_SETTINGS};
+const uint8_t APP_BITS[] = {0, APP_BIT_CS2, APP_BIT_MUSIC, APP_BIT_DISCORD, 0};
 const uint8_t APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
 static_assert(sizeof(APP_BITS) == sizeof(APPS) / sizeof(APPS[0]), "um bit por app");
 static_assert(sizeof(APPS) / sizeof(APPS[0]) <= MAX_APPS, "aumente MAX_APPS");

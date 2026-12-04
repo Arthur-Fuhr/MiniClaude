@@ -83,6 +83,10 @@ def music_msg(title: str | None, artist: str = "", playing: bool = False, pos_s:
     return _encode({"t": "music", "ti": title, "ar": artist, "p": bool(playing), "pos": int(pos_s),
                     "dur": int(dur_s)})
 
+def discord_msg(fields: dict) -> bytes:
+    """Call do Discord (ver plugins/discord.py): st, ch, mu, de, us, sp, n. Nunca token."""
+    return _encode({"t": "dc", **fields})
+
 
 def parse_device_line(line: bytes) -> dict | None:
     try:

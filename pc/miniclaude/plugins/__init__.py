@@ -42,7 +42,12 @@ MUSIC = PluginInfo("music", "Música (Spotify)",
                    "Mostra a música que está tocando no Spotify (ou no que estiver tocando no PC) "
                    "e controla pelo botão: 1 clique pausa, 2 pulam, 3 voltam. Usa os controles de "
                    "mídia do próprio Windows: sem login e sem senha do Spotify.", optional=True)
-PLUGINS = [CLAUDE, CS2, MUSIC]
+DISCORD = PluginInfo("discord", "Discord",
+                     "Canal de voz, quem está falando e mudo/surdo no botão (1 clique = mudo, "
+                     "2 cliques = surdo; LED vermelho com o mudo ligado). Usa o RPC oficial do "
+                     "Discord com um app seu do Developer Portal: nada de token da conta.",
+                     optional=True)
+PLUGINS = [CLAUDE, CS2, MUSIC, DISCORD]
 
 
 def find(pid: str) -> PluginInfo | None:
@@ -84,6 +89,8 @@ def status(cfg: dict, pid: str) -> tuple[bool, str]:
         if is_installed(cfg, "music"):
             return True, "Ligado ✓  Abra o Spotify e toque uma música."
         return False, "Clique em Instalar pra ver a música no aparelho."
+    if pid == "discord":
+        return _discord_status(cfg)
     if pid != "cs2":
         return False, ""
     d = cs2_cfg_dir(cfg)
@@ -107,8 +114,13 @@ def install(cfg: dict, pid: str, cfg_dir: Path | None = None) -> str:
     p = find(pid)
     if p is None or not p.optional:
         return "Esse app já vem ligado."
+    if pid == "discord" and not discord_configured(cfg):
+        raise PluginError("Antes clique em Configurar… e cole o Client ID e o Client Secret "
+                          "do seu app do Discord.")
     if pid not in cfg["plugins"]:
         cfg["plugins"] = [*cfg.get("plugins", []), pid]
+    if pid == "discord":
+        return "Pronto! Na primeira vez o Discord abre uma janelinha: clique em Autorizar."
     if pid == "cs2":
         if cfg_dir is not None:
             cfg["cs2_dir"] = str(cfg_dir)
@@ -123,6 +135,36 @@ def install(cfg: dict, pid: str, cfg_dir: Path | None = None) -> str:
         log.info("CS2: arquivo de integração gravado em %s", path)
         return "Pronto! Se o CS2 estiver aberto, feche e abra de novo."
     return "Pronto!"
+
+
+# ---------- Discord ----------
+
+def discord_configured(cfg: dict) -> bool:
+    return bool(cfg.get("discord_client_id")) and bool(cfg.get("discord_client_secret"))
+
+
+def _discord_status(cfg: dict) -> tuple[bool, str]:
+    if not discord_configured(cfg):
+        return False, ("Precisa de um app seu no Discord Developer Portal (uns 5 minutos). "
+                       "Clique em Configurar… pra ver o passo a passo.")
+    if not is_installed(cfg, "discord"):
+        return False, "Configurado. Clique em Instalar."
+    return True, ("Ligado ✓  Deixe o Discord aberto. Na primeira vez ele pede pra autorizar "
+                  "o MiniClaude.")
+
+
+def set_discord_credentials(cfg: dict, client_id: str, secret: str) -> str:
+    cid, secret = client_id.strip(), secret.strip()
+    if not cid.isdigit():
+        raise PluginError("O Client ID é só número (ex.: 1234567890123456789).")
+    if len(secret) < 16:
+        raise PluginError("O Client Secret parece incompleto. Copie de novo no Developer Portal.")
+    changed = (cid, secret) != (cfg.get("discord_client_id"), cfg.get("discord_client_secret"))
+    cfg["discord_client_id"], cfg["discord_client_secret"] = cid, secret
+    if changed:
+        from .discord import TokenStore
+        TokenStore().clear()  # autoriza de novo com o app novo
+    return "Guardado só neste PC."
 
 
 def uninstall(cfg: dict, pid: str) -> str:
@@ -185,8 +227,11 @@ class PluginHost:
     mensagens deles pro aparelho (o Daemon chama messages() a cada ciclo)."""
 
     def __init__(self, cfg: dict, clock=time.monotonic, gsi_port: int = cs2_paths.GSI_PORT,
-                 music_backend=None, music_poll_s: float | None = None):
+                 music_backend=None, music_poll_s: float | None = None,
+                 start_threads: bool = True):
         self.cfg = cfg
+        self.start_threads = start_threads
+        self._discord = None
         self.clock = clock
         self.gsi_port = gsi_port
         self._cs2_state = None
@@ -213,6 +258,13 @@ class PluginHost:
         elif not want_music and self._music is not None:
             self._music.stop()
             self._music = None
+        want_dc = is_installed(self.cfg, "discord")
+        if want_dc and self._discord is None:
+            from .discord import DiscordPlugin
+            self._discord = DiscordPlugin(self.cfg, start_thread=self.start_threads)
+        elif not want_dc and self._discord is not None:
+            self._discord.stop()
+            self._discord = None
 
     def _start_music(self) -> None:
         from .music import POLL_S, MusicState, MusicWatcher, WindowsMedia
@@ -226,11 +278,6 @@ class PluginHost:
         w.start()
         self._music = w
         log.info("Música: lendo o que toca no PC")
-
-    def on_device(self, msg: dict) -> None:
-        """Mensagem do aparelho pros plugins: {"t":"media","a":"toggle"|"next"|"prev"}."""
-        if msg.get("t") == "media" and self._music is not None:
-            self._music.command(msg.get("a"))
 
     def _start_cs2(self) -> None:
         from .cs2 import Cs2State, start_gsi_server
@@ -251,6 +298,9 @@ class PluginHost:
         log.info("CS2: esperando o jogo em 127.0.0.1:%d", self.gsi_port)
 
     def stop(self) -> None:
+        if self._discord is not None:
+            self._discord.stop()
+            self._discord = None
         if self._cs2_server is not None:
             self._cs2_server.shutdown()
             self._cs2_server.server_close()
@@ -263,6 +313,16 @@ class PluginHost:
         """Espera um plugin ter novidade (ou o timeout): a bomba e a música vão na hora."""
         self._changed.wait(timeout)
         self._changed.clear()
+
+    def on_device(self, msg: dict) -> None:
+        """Comando do aparelho pra um plugin. Música: {"t":"media","a":"toggle"|"next"|"prev"};
+        Discord: {"t":"dc","a":"mute"|"deaf"}."""
+        if msg.get("t") == "media" and self._music is not None:
+            self._music.command(msg.get("a"))
+        elif msg.get("t") == "dc" and self._discord is not None:
+            a = msg.get("a")
+            if a in ("mute", "deaf"):
+                self._discord.client.command(a)
 
     def apps_message(self) -> bytes:
         return apps_msg(enabled_ids(self.cfg))
@@ -283,4 +343,7 @@ class PluginHost:
                 m = w.state.message(now)
                 if m is not None:
                     out.append(m)
+        dc = self._discord
+        if dc is not None and (dc.state.take_changed() or heartbeat):
+            out.append(dc.state.message())
         return out

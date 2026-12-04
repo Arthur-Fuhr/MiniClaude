@@ -83,6 +83,7 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
         for (const char* id : doc["on"].as<JsonArray>()) {
             if (id && !strcmp(id, "cs2")) apps_on |= APP_BIT_CS2;
             if (id && !strcmp(id, "music")) apps_on |= APP_BIT_MUSIC;
+            if (id && !strcmp(id, "discord")) apps_on |= APP_BIT_DISCORD;
         }
     } else if (!strcmp(t, "cs2")) {
         auto ch = [&](const char* key, char def) {
@@ -102,6 +103,17 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
     } else if (!strcmp(t, "music")) {
         const char* ti = doc["ti"].is<const char*>() ? doc["ti"].as<const char*>() : nullptr;
         music.apply(ti, doc["ar"] | "", doc["p"] | false, doc["pos"] | 0, doc["dur"] | 0, now_ms);
+    } else if (!strcmp(t, "dc")) {
+        const char* us[Discord::MAX_USERS];
+        uint8_t n = 0;
+        for (const char* u : doc["us"].as<JsonArray>()) {
+            if (n == Discord::MAX_USERS) break;
+            us[n++] = u ? u : "?";
+        }
+        int sp = doc["sp"] | 0, total = doc["n"] | 0;
+        dc.apply(doc["st"] | "off", doc["ch"].is<const char*>() ? doc["ch"].as<const char*>() : nullptr,
+                 doc["mu"] | false, doc["de"] | false, us, n, (uint8_t)(sp < 0 ? 0 : sp > 255 ? 255 : sp),
+                 (uint16_t)(total < 0 ? 0 : total > 999 ? 999 : total), now_ms);
     } else if (!strcmp(t, "time")) {
         epoch_at_ms = doc["epoch"] | (int64_t)0;
         epoch_set_ms = now_ms;

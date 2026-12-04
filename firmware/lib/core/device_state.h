@@ -3,6 +3,7 @@
 
 #include "cs2.h"
 #include "music.h"
+#include "discord.h"
 
 struct Alert {
     char kind;      // 'd' = pronto, 'w' = esperando você
@@ -59,6 +60,7 @@ struct DeviceState {
     uint8_t apps_on = 0;
     Cs2 cs2;
     Music music;
+    Discord dc;  // app Discord (mensagem "dc")
 
     bool apply(const char* json_line, uint32_t now_ms);
     void ack();
