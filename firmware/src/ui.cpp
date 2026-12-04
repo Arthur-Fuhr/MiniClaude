@@ -91,7 +91,7 @@ void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, bool fl
     g.clearBuffer();
     g.setFontMode(1);
     if (s.current()) {
-        draw_alert(g, s, now_ms, muted, flash_inverted);
+        draw_alert(g, s, now_ms, muted, flash_inverted && s.current()->kind == 'w');
     } else {
         int dx = (now_ms / 60000UL) % 3;  // anda 0..2 px por minuto, contra marcas na tela
         draw_status(g, s, now_ms, muted, "USO");

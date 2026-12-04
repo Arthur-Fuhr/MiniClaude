@@ -20,6 +20,9 @@ static void buzz(uint32_t freq) { ledcWriteTone(0, freq); }
 #endif
 
 static uint32_t current_freq = UINT32_MAX;
+static uint32_t click_until = 0;
+
+void feedback_click(uint32_t now_ms) { click_until = now_ms + 40; }
 
 void feedback_begin() {
     pwm_init(PIN_BUZZER, 0, 2000);
@@ -47,16 +50,12 @@ static void set_led(uint8_t r, uint8_t g, uint8_t b) {
 }
 
 void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted) {
+    // Alertas são silenciosos (pedido do usuário): só LED e tela. Som só no clique.
     const Alert* a = s.current();
-    uint32_t phase = now_ms % 2000;
-    uint32_t f = 0;
+    uint32_t f = (int32_t)(click_until - now_ms) > 0 ? 1800 : 0;
     if (a && a->kind == 'd') {
-        // bip-bip agudo: 2 kHz, 80 ms, pausa 80 ms, 80 ms; repete a cada 2 s
-        if (phase < 80 || (phase >= 160 && phase < 240)) f = 2000;
         set_led(0, 255, 0);
     } else if (a) {
-        // bip longo grave: 600 Hz, 400 ms a cada 2 s
-        if (phase < 400) f = 600;
         set_led(255, 80, 0);
     } else if (s.now_state == 'w') {
         float x = (1.0f - cosf(2.0f * (float)M_PI * (now_ms % 3000) / 3000.0f)) / 2.0f;
