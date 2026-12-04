@@ -24,6 +24,7 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
         wk = doc["wk"].isNull() ? -1 : doc["wk"].as<int16_t>();
         tok = doc["tok"] | (uint64_t)0;
         rst = doc["rst"].isNull() ? -1 : doc["rst"].as<int32_t>();
+        no_login = doc["nl"] | false;
     } else if (!strcmp(t, "alert")) {
         Alert a{};
         const char* kind = doc["kind"] | "done";
@@ -62,6 +63,7 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
         copy_str(pace[0], LINE, doc["l1"] | "");
         copy_str(pace[1], LINE, doc["l2"] | "");
         copy_str(pace[2], LINE, doc["l3"] | "");
+        pace_warn = doc["warn"] | false;
     } else if (!strcmp(t, "time")) {
         epoch_at_ms = doc["epoch"] | (int64_t)0;
         epoch_set_ms = now_ms;

@@ -189,6 +189,58 @@ void test_pace_lines() {
     TEST_ASSERT_EQUAL_STRING("Semana 18% sex 00h", s.pace[2]);
 }
 
+// ---------- animações ----------
+#include "anim.h"
+
+void test_approach_moves_part_of_the_way_and_snaps() {
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 25.0f, approach(0.0f, 100.0f, 0.25f));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 50.0f, approach(49.8f, 50.0f, 0.25f));  // perto: encaixa
+}
+
+void test_spinner_cycles_every_150ms() {
+    TEST_ASSERT_EQUAL_CHAR('|', spinner_char(0));
+    TEST_ASSERT_EQUAL_CHAR('/', spinner_char(150));
+    TEST_ASSERT_EQUAL_CHAR('-', spinner_char(300));
+    TEST_ASSERT_EQUAL_CHAR('\\', spinner_char(450));
+    TEST_ASSERT_EQUAL_CHAR('|', spinner_char(600));
+}
+
+void test_slide_offset_eases_from_128_to_0() {
+    TEST_ASSERT_EQUAL(128, slide_offset(1000, 1000, 150));
+    int mid = slide_offset(1075, 1000, 150);
+    TEST_ASSERT_TRUE(mid > 0 && mid < 64);   // ease-out: já andou mais da metade
+    TEST_ASSERT_EQUAL(0, slide_offset(1150, 1000, 150));
+    TEST_ASSERT_EQUAL(0, slide_offset(5000, 1000, 150));
+    TEST_ASSERT_EQUAL(0, slide_offset(5000, 0, 0));
+}
+
+void test_typed_chars() {
+    TEST_ASSERT_EQUAL(0, typed_chars(100, 1000, 80, 10));
+    TEST_ASSERT_EQUAL(1, typed_chars(1000, 1000, 80, 10));
+    TEST_ASSERT_EQUAL(3, typed_chars(1200, 1000, 80, 10));
+    TEST_ASSERT_EQUAL(10, typed_chars(9999, 1000, 80, 10));
+}
+
+void test_pc_connected() {
+    DeviceState s;
+    TEST_ASSERT_FALSE(pc_connected(s, 1000));          // nunca recebeu nada
+    s.apply("{\"t\":\"time\",\"epoch\":1,\"tz\":0}", 1000);
+    TEST_ASSERT_TRUE(pc_connected(s, 5000));
+    TEST_ASSERT_FALSE(pc_connected(s, 1000 + 15001));  // > 15 s calado
+}
+
+void test_no_login_and_pace_warn_flags() {
+    DeviceState s;
+    s.apply("{\"t\":\"usage\",\"h5\":null,\"wk\":null,\"tok\":1,\"rst\":null,\"nl\":true}", 1);
+    TEST_ASSERT_TRUE(s.no_login);
+    s.apply("{\"t\":\"usage\",\"h5\":5,\"wk\":1,\"tok\":1,\"rst\":10}", 2);
+    TEST_ASSERT_FALSE(s.no_login);
+    s.apply("{\"t\":\"pace\",\"l1\":\"a\",\"l2\":\"b\",\"l3\":\"c\",\"warn\":true}", 3);
+    TEST_ASSERT_TRUE(s.pace_warn);
+    s.apply("{\"t\":\"pace\",\"l1\":\"a\",\"l2\":\"b\",\"l3\":\"c\"}", 4);
+    TEST_ASSERT_FALSE(s.pace_warn);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -208,5 +260,11 @@ int main() {
     RUN_TEST(test_sessions_capped_at_three_and_names_cut);
     RUN_TEST(test_now_with_and_without_new_fields);
     RUN_TEST(test_pace_lines);
+    RUN_TEST(test_approach_moves_part_of_the_way_and_snaps);
+    RUN_TEST(test_spinner_cycles_every_150ms);
+    RUN_TEST(test_slide_offset_eases_from_128_to_0);
+    RUN_TEST(test_typed_chars);
+    RUN_TEST(test_pc_connected);
+    RUN_TEST(test_no_login_and_pace_warn_flags);
     return UNITY_END();
 }

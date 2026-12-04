@@ -36,6 +36,8 @@ struct DeviceState {
     char now_act[LINE] = "";
     int32_t now_since = 0;
     char pace[3][LINE] = {"", "calculando...", ""};
+    bool no_login = false;   // PC sem login do Claude: Uso mostra como conectar
+    bool pace_warn = false;  // bate 100% em menos de 30 min: Ritmo pisca
 
     bool apply(const char* json_line, uint32_t now_ms);
     void ack();
