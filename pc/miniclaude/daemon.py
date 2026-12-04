@@ -62,6 +62,7 @@ class Daemon:
         with self._lock:
             events, self._events = self._events, []
         for ev in events:
+            log.info("evento %s (%s)", ev.get("hook_event_name"), str(ev.get("session_id", ""))[:8])
             sid = ev.get("session_id")
             msgs = handle_hook_event(ev)
             for m in msgs:
@@ -134,9 +135,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="miniclaude")
     ap.add_argument("--connect-account", action="store_true")
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--log", help="grava o log neste arquivo (útil com pythonw, que não tem console)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+                        format="%(asctime)s %(message)s", datefmt="%H:%M:%S",
+                        filename=args.log, encoding="utf-8")
 
     cfg = load_config()
     if args.connect_account:
