@@ -59,3 +59,119 @@ void mascot_draw(U8G2& g, int x, int y_base, uint32_t now_ms) {
     int sw = 18 - jump;
     g.drawHLine(x + 11 - sw / 2, y_base + 2, sw);
 }
+
+// ---------- poses novas (animações) ----------
+
+// Corpo em pé de 18x12 com perninhas; olhos abertos ou fechados. Devolve o topo.
+static int draw_body(U8G2& g, int x, int y_base, bool eyes_open, int lift) {
+    int top = y_base - 15 - lift;
+    g.drawBox(x + 2, top, 18, 12);
+    for (int i = 0; i < 4; i++) g.drawBox(x + 4 + i * 4, top + 12, 2, 3 + lift);
+    if (eyes_open) {
+        hole(g, x + 6, top + 3, 2, 3);
+        hole(g, x + 14, top + 3, 2, 3);
+    } else {
+        hole(g, x + 6, top + 4, 3, 1);
+        hole(g, x + 13, top + 4, 3, 1);
+    }
+    return top;
+}
+
+void mascot_sleep(U8G2& g, int x, int y_base, uint32_t now_ms) {
+    int breathe = (now_ms / 1000) % 2;  // respira: sobe 1 px a cada segundo
+    int top = y_base - 15 - breathe;
+    g.drawBox(x + 2, top, 18, 12 + breathe);
+    for (int i = 0; i < 4; i++) g.drawBox(x + 4 + i * 4, y_base - 3, 2, 3);
+    hole(g, x + 6, top + 5, 3, 1);
+    hole(g, x + 13, top + 5, 3, 1);
+    g.drawBox(x, top + 6, 2, 4);        // bracinhos caídos
+    g.drawBox(x + 20, top + 6, 2, 4);
+    // três "z" subindo, cada um defasado
+    g.setFont(u8g2_font_5x7_tf);
+    for (int i = 0; i < 3; i++) {
+        uint32_t p = (now_ms + i * 500) % 1500;
+        int rise = (int)(p * 12 / 1500);
+        int zx = x + 20 + i * 2 + (int)(p / 750);  // até x+25: não encosta no texto ao lado
+        int zy = top - 1 - rise;
+        if (zy > 18) g.drawStr(zx, zy, "z");
+    }
+}
+
+void mascot_wave(U8G2& g, int x, int y_base, uint32_t now_ms) {
+    int top = draw_body(g, x, y_base, true, 0);
+    g.drawBox(x, top + 5, 2, 4);                  // braço esquerdo parado
+    if ((now_ms / 250) % 2) g.drawBox(x + 20, top - 4, 2, 6);  // braço direito em cima
+    else g.drawBox(x + 20, top + 1, 4, 2);                      // braço direito de lado
+    hole(g, x + 9, top + 8, 4, 1);                // boquinha reta
+    // "?" quicando em cima da cabeça
+    uint32_t p = now_ms % 600;
+    int bounce = (int)(4 * p * (600 - p) * 4 / (600 * 600));  // 0..4 px
+    g.setFont(u8g2_font_6x12_tf);
+    int qy = top - 2 - bounce;
+    if (qy > 18) g.drawStr(x + 8, qy, "?");
+}
+
+void mascot_typing(U8G2& g, int x, int y_base, uint32_t now_ms) {
+    int top = y_base - 11;
+    g.drawBox(x + 1, top, 10, 7);
+    hole(g, x + 3, top + 2, 1, 2);
+    hole(g, x + 7, top + 2, 1, 2);
+    g.drawHLine(x - 1, y_base, 14);                // teclado
+    bool left = (now_ms / 120) % 2;
+    g.drawBox(left ? x - 1 : x, top + 5, 1, left ? 5 : 3);       // bracinho esquerdo
+    g.drawBox(left ? x + 11 : x + 12, top + 5, 1, left ? 3 : 5); // bracinho direito
+}
+
+void mascot_small_sleep(U8G2& g, int x, int y_base, uint32_t now_ms) {
+    int top = y_base - 8;
+    g.drawBox(x + 1, top, 10, 7);
+    hole(g, x + 3, top + 3, 2, 1);
+    hole(g, x + 7, top + 3, 2, 1);
+    g.drawHLine(x - 1, y_base, 14);
+    if ((now_ms / 600) % 2) {
+        g.setFont(u8g2_font_5x7_tf);
+        g.drawStr(x + 11, top - 1, "z");
+    }
+}
+
+void mascot_drop(U8G2& g, int x, int y_base, uint32_t t) {
+    int h;  // altura dos pés acima do chão
+    if (t < 600) {                       // queda: começa fora da tela, acelera
+        float f = 1.0f - (float)t / 600.0f;
+        h = (int)((y_base + 20) * f * f);
+    } else if (t < 850) {                // 1o quique: 8 px
+        uint32_t p = t - 600;
+        h = (int)(4 * 8 * p * (250 - p) / (250 * 250));
+    } else if (t < 1000) {               // 2o quique: 3 px
+        uint32_t p = t - 850;
+        h = (int)(4 * 3 * p * (150 - p) / (150 * 150));
+    } else {
+        h = 0;
+    }
+    if (t >= 600 && t < 680) {           // encolhe ao bater no chão
+        draw_crouch(g, x, y_base);
+        return;
+    }
+    draw_air(g, x, y_base - h);
+}
+
+void mascot_sleep_big(U8G2& g, int x, int y_base, uint32_t now_ms) {
+    int breathe = 2 * ((now_ms / 1200) % 2);         // respira devagar: sobe 2 px
+    int top = y_base - 30 - breathe;
+    g.drawRBox(x + 4, top, 36, 24 + breathe, 3);     // corpo
+    for (int i = 0; i < 4; i++) g.drawBox(x + 8 + i * 8, y_base - 6, 4, 6);  // perninhas
+    hole(g, x + 12, top + 10, 6, 2);                 // olhos fechados
+    hole(g, x + 26, top + 10, 6, 2);
+    hole(g, x + 19, top + 17, 6, 1);                 // boquinha
+    g.drawBox(x, top + 12, 4, 8);                    // bracinhos caídos
+    g.drawBox(x + 40, top + 12, 4, 8);
+    // "Z"s grandes subindo em fila
+    g.setFont(u8g2_font_7x14B_tf);
+    for (int i = 0; i < 3; i++) {
+        uint32_t p = (now_ms + i * 700) % 2100;
+        int rise = (int)(p * 18 / 2100);
+        int zx = x + 44 + i * 9;
+        int zy = top + 4 - rise;
+        if (zy > 28 && zx < 122) g.drawStr(zx, zy, "Z");
+    }
+}

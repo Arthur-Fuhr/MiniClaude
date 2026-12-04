@@ -152,6 +152,142 @@ void test_long_project_is_truncated_safely() {
     TEST_ASSERT_EQUAL(8, (int)strlen(s.current()->sid));
 }
 
+
+// ---------- telas Sessões / Agora / Ritmo ----------
+void test_sessions_capped_at_three_and_names_cut() {
+    DeviceState s;
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"sessions\",\"items\":["
+        "{\"n\":\"Primeira sessao com nome longo\",\"s\":\"w\",\"ago\":5},"
+        "{\"n\":\"B\",\"s\":\"a\",\"ago\":30},{\"n\":\"C\",\"s\":\"d\",\"ago\":600},"
+        "{\"n\":\"D\",\"s\":\"i\",\"ago\":1},{\"n\":\"E\",\"s\":\"w\",\"ago\":1}]}", 1));
+    TEST_ASSERT_EQUAL(3, s.nsess);
+    TEST_ASSERT_EQUAL(18, (int)strlen(s.sess[0].n));
+    TEST_ASSERT_EQUAL_CHAR('w', s.sess[0].s);
+    TEST_ASSERT_EQUAL_CHAR('a', s.sess[1].s);
+    TEST_ASSERT_EQUAL_INT32(600, s.sess[2].ago);
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"sessions\",\"items\":[]}", 2));
+    TEST_ASSERT_EQUAL(0, s.nsess);
+}
+
+void test_now_with_and_without_new_fields() {
+    DeviceState s;
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"now\",\"state\":\"working\",\"n\":\"Firmware ESP32 com LCD e botao\",\"act\":\"Editando ui.cpp\",\"since\":42}", 1));
+    TEST_ASSERT_EQUAL_CHAR('w', s.now_state);
+    TEST_ASSERT_EQUAL(21, (int)strlen(s.now_name));
+    TEST_ASSERT_EQUAL_STRING("Editando ui.cpp", s.now_act);
+    TEST_ASSERT_EQUAL_INT32(42, s.now_since);
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"now\",\"state\":\"idle\"}", 2));  // formato antigo mantém os textos
+    TEST_ASSERT_EQUAL_CHAR('i', s.now_state);
+    TEST_ASSERT_EQUAL_STRING("Editando ui.cpp", s.now_act);
+}
+
+void test_pace_lines() {
+    DeviceState s;
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"pace\",\"l1\":\"5h: 22% (+9%/h)\",\"l2\":\"Bate 100% as 16:40 e mais texto\",\"l3\":\"Semana 18% sex 00h\"}", 1));
+    TEST_ASSERT_EQUAL_STRING("5h: 22% (+9%/h)", s.pace[0]);
+    TEST_ASSERT_EQUAL(21, (int)strlen(s.pace[1]));
+    TEST_ASSERT_EQUAL_STRING("Semana 18% sex 00h", s.pace[2]);
+}
+
+// ---------- animações ----------
+#include "anim.h"
+
+void test_approach_moves_part_of_the_way_and_snaps() {
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 25.0f, approach(0.0f, 100.0f, 0.25f));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 50.0f, approach(49.8f, 50.0f, 0.25f));  // perto: encaixa
+}
+
+void test_spinner_cycles_every_150ms() {
+    TEST_ASSERT_EQUAL_CHAR('|', spinner_char(0));
+    TEST_ASSERT_EQUAL_CHAR('/', spinner_char(150));
+    TEST_ASSERT_EQUAL_CHAR('-', spinner_char(300));
+    TEST_ASSERT_EQUAL_CHAR('\\', spinner_char(450));
+    TEST_ASSERT_EQUAL_CHAR('|', spinner_char(600));
+}
+
+void test_slide_offset_eases_from_128_to_0() {
+    TEST_ASSERT_EQUAL(128, slide_offset(1000, 1000, 150));
+    int mid = slide_offset(1075, 1000, 150);
+    TEST_ASSERT_TRUE(mid > 0 && mid < 64);   // ease-out: já andou mais da metade
+    TEST_ASSERT_EQUAL(0, slide_offset(1150, 1000, 150));
+    TEST_ASSERT_EQUAL(0, slide_offset(5000, 1000, 150));
+    TEST_ASSERT_EQUAL(0, slide_offset(5000, 0, 0));
+}
+
+void test_typed_chars() {
+    TEST_ASSERT_EQUAL(0, typed_chars(100, 1000, 80, 10));
+    TEST_ASSERT_EQUAL(1, typed_chars(1000, 1000, 80, 10));
+    TEST_ASSERT_EQUAL(3, typed_chars(1200, 1000, 80, 10));
+    TEST_ASSERT_EQUAL(10, typed_chars(9999, 1000, 80, 10));
+}
+
+void test_pc_connected() {
+    DeviceState s;
+    TEST_ASSERT_FALSE(pc_connected(s, 1000));          // nunca recebeu nada
+    s.apply("{\"t\":\"time\",\"epoch\":1,\"tz\":0}", 1000);
+    TEST_ASSERT_TRUE(pc_connected(s, 5000));
+    TEST_ASSERT_FALSE(pc_connected(s, 1000 + 15001));  // > 15 s calado
+}
+
+void test_no_login_and_pace_warn_flags() {
+    DeviceState s;
+    s.apply("{\"t\":\"usage\",\"h5\":null,\"wk\":null,\"tok\":1,\"rst\":null,\"nl\":true}", 1);
+    TEST_ASSERT_TRUE(s.no_login);
+    s.apply("{\"t\":\"usage\",\"h5\":5,\"wk\":1,\"tok\":1,\"rst\":10}", 2);
+    TEST_ASSERT_FALSE(s.no_login);
+    s.apply("{\"t\":\"pace\",\"l1\":\"a\",\"l2\":\"b\",\"l3\":\"c\",\"warn\":true}", 3);
+    TEST_ASSERT_TRUE(s.pace_warn);
+    s.apply("{\"t\":\"pace\",\"l1\":\"a\",\"l2\":\"b\",\"l3\":\"c\"}", 4);
+    TEST_ASSERT_FALSE(s.pace_warn);
+}
+
+// ---------- clique seguro e descanso (bonequinho dormindo) ----------
+static DeviceState connected_state(uint32_t at) {
+    DeviceState s;
+    s.apply("{\"t\":\"time\",\"epoch\":1,\"tz\":0}", at);
+    return s;
+}
+
+void test_alert_only_visible_after_boot_and_with_pc() {
+    DeviceState s = connected_state(1000);
+    TEST_ASSERT_FALSE(alert_visible(s, 1000, false));               // sem alerta
+    s.apply("{\"t\":\"alert\",\"kind\":\"done\",\"proj\":\"p\",\"sid\":\"a\"}", 1000);
+    TEST_ASSERT_TRUE(alert_visible(s, 1100, false));
+    TEST_ASSERT_FALSE(alert_visible(s, 1100, true));                // na entrada: não está na tela
+    TEST_ASSERT_FALSE(alert_visible(s, 1000 + 20000, false));       // "sem conexão" por cima
+}
+
+void test_idle_sleeps_after_5_minutes_without_activity() {
+    DeviceState s = connected_state(0);
+    Idle idle;
+    idle.touch(0);
+    TEST_ASSERT_FALSE(idle.update(s, 299000));
+    TEST_ASSERT_TRUE(idle.update(s, 300001));
+    idle.touch(300100);                                             // clique acorda
+    TEST_ASSERT_FALSE(idle.update(s, 300200));
+}
+
+void test_idle_stays_awake_while_claude_works_or_alert() {
+    DeviceState s = connected_state(0);
+    Idle idle;
+    idle.touch(0);
+    s.apply("{\"t\":\"now\",\"state\":\"working\"}", 0);
+    TEST_ASSERT_FALSE(idle.update(s, 400000));                      // trabalhando: acordado
+    s.apply("{\"t\":\"now\",\"state\":\"idle\"}", 400000);
+    TEST_ASSERT_FALSE(idle.update(s, 400000 + 299000));             // conta 5 min a partir daí
+    TEST_ASSERT_TRUE(idle.update(s, 400000 + 300001));
+    s.apply("{\"t\":\"alert\",\"kind\":\"waiting\",\"proj\":\"p\",\"sid\":\"b\"}", 800000);
+    TEST_ASSERT_FALSE(idle.update(s, 800000));                      // alerta acorda na hora
+}
+
+void test_idle_counts_sessions_working_or_waiting() {
+    DeviceState s = connected_state(0);
+    Idle idle;
+    idle.touch(0);
+    s.apply("{\"t\":\"sessions\",\"items\":[{\"n\":\"A\",\"s\":\"a\",\"ago\":1}]}", 0);
+    TEST_ASSERT_FALSE(idle.update(s, 400000));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -168,5 +304,18 @@ int main() {
     RUN_TEST(test_garbage_is_rejected);
     RUN_TEST(test_now_state_and_time);
     RUN_TEST(test_long_project_is_truncated_safely);
+    RUN_TEST(test_sessions_capped_at_three_and_names_cut);
+    RUN_TEST(test_now_with_and_without_new_fields);
+    RUN_TEST(test_pace_lines);
+    RUN_TEST(test_approach_moves_part_of_the_way_and_snaps);
+    RUN_TEST(test_spinner_cycles_every_150ms);
+    RUN_TEST(test_slide_offset_eases_from_128_to_0);
+    RUN_TEST(test_typed_chars);
+    RUN_TEST(test_pc_connected);
+    RUN_TEST(test_no_login_and_pace_warn_flags);
+    RUN_TEST(test_alert_only_visible_after_boot_and_with_pc);
+    RUN_TEST(test_idle_sleeps_after_5_minutes_without_activity);
+    RUN_TEST(test_idle_stays_awake_while_claude_works_or_alert);
+    RUN_TEST(test_idle_counts_sessions_working_or_waiting);
     return UNITY_END();
 }

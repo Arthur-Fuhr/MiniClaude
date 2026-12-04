@@ -15,4 +15,4 @@
 #define SERIAL_BAUD 115200
 #define PC_TIMEOUT_MS 15000UL
 #define MUTE_MS 3600000UL
-#define FW_VERSION "0.1"
+#define FW_VERSION "0.3"

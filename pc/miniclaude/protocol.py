@@ -12,8 +12,11 @@ def _encode(obj: dict) -> bytes:
     return (json.dumps(obj, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
 
 
-def usage_msg(h5: int | None, wk: int | None, tok: int, rst: int | None) -> bytes:
-    return _encode({"t": "usage", "h5": h5, "wk": wk, "tok": tok, "rst": rst})
+def usage_msg(h5: int | None, wk: int | None, tok: int, rst: int | None, nl: bool = False) -> bytes:
+    msg = {"t": "usage", "h5": h5, "wk": wk, "tok": tok, "rst": rst}
+    if nl:
+        msg["nl"] = True  # sem login do Claude: o aparelho mostra como conectar
+    return _encode(msg)
 
 
 def alert_msg(kind: Literal["done", "waiting"], proj: str, sid: str) -> bytes:
@@ -24,8 +27,24 @@ def clear_msg(sid: str) -> bytes:
     return _encode({"t": "clear", "sid": sid[:SID_LEN]})
 
 
-def now_msg(state: Literal["working", "idle", "waiting"]) -> bytes:
-    return _encode({"t": "now", "state": state})
+def now_msg(state: Literal["working", "idle", "waiting"], n: str | None = None,
+            act: str | None = None, since: int | None = None) -> bytes:
+    msg = {"t": "now", "state": state}
+    for k, v in (("n", n), ("act", act), ("since", since)):
+        if v is not None:
+            msg[k] = v
+    return _encode(msg)
+
+
+def sessions_msg(items: list[dict]) -> bytes:
+    return _encode({"t": "sessions", "items": items})
+
+
+def pace_msg(l1: str, l2: str, l3: str, warn: bool = False) -> bytes:
+    msg = {"t": "pace", "l1": l1, "l2": l2, "l3": l3}
+    if warn:
+        msg["warn"] = True  # bate 100% em menos de 30 min: o aparelho pisca a previsão
+    return _encode(msg)
 
 
 def time_msg(epoch: int, tz: int) -> bytes:

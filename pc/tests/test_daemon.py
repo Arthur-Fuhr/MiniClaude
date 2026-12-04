@@ -56,11 +56,11 @@ def test_first_tick_sends_usage_and_time():
     assert "time" in types(d.link)
 
 
-def test_limits_fetched_every_60s_only():
+def test_limits_fetched_every_5min_only():
     d, calls = make()
-    d.tick(now=0); d.tick(now=5); d.tick(now=59)
+    d.tick(now=0); d.tick(now=5); d.tick(now=299)
     assert len(calls) == 1
-    d.tick(now=60)
+    d.tick(now=300)
     assert len(calls) == 2
 
 
@@ -204,3 +204,148 @@ def test_set_token_getter_forces_next_fetch():
     d.set_token_getter(lambda: "novo")
     d.tick(now=1)
     assert calls == ["novo"]
+
+
+# ---- telas Sessões / Agora / Ritmo ----
+def _transcript_with_tool(tmp_path):
+    p = tmp_path / "s.jsonl"
+    p.write_text(json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Edit", "input": {"file_path": "/a/ui.cpp"}}]}}) + "\n", encoding="utf-8")
+    return str(p)
+
+
+def test_heartbeat_sends_sessions_now_and_pace(tmp_path):
+    clock = [1000.0]
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: "t",
+               fetch=lambda t: Limits(78, 31, 6120), today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    p = tmp_path / "s.jsonl"
+    p.write_text("", encoding="utf-8")
+    d.on_hook_event({"hook_event_name": "UserPromptSubmit", "session_id": "s1", "cwd": "/a/Proj",
+                     "transcript_path": str(p)})
+    d.tick(now=0)
+    assert [m for m in d.link.sent if m["t"] == "now"][-1]["act"] == "Pensando..."
+    p.write_text(open(_transcript_with_tool(tmp_path / ".."), encoding="utf-8").read(), encoding="utf-8")
+    clock[0] = 1030.0
+    d.link.sent.clear()
+    d.tick(now=5)
+    sent = {m["t"]: m for m in d.link.sent}
+    assert sent["sessions"]["items"] == [{"n": "Proj", "s": "w", "ago": 30}]
+    assert sent["now"] == {"t": "now", "state": "working", "n": "Proj", "act": "Editando ui.cpp", "since": 30}
+    assert sent["pace"]["l1"].startswith("5h: 78%")
+
+
+def test_now_says_parado_after_stop():
+    clock = [0.0]
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: None, fetch=lambda t: None,
+               today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    d.on_hook_event({"hook_event_name": "Stop", "session_id": "s1", "cwd": "/a/Proj"})
+    d.tick(now=0)
+    now = [m for m in d.link.sent if m["t"] == "now"][-1]
+    assert now["act"] == "Parado" and now["state"] == "idle"
+
+
+def test_now_without_sessions():
+    d, _ = make()
+    d.tick(now=0)
+    now = [m for m in d.link.sent if m["t"] == "now"][-1]
+    assert now["act"] == "Nenhuma sessao"
+
+
+def test_permission_answered_sets_session_back_to_working():
+    clock = [1000.0]
+    tally = ActivityTally()
+    d = Daemon(link=FakeLink(), tally=tally, token_getter=lambda: None, fetch=lambda t: None,
+               today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    d.on_hook_event({"hook_event_name": "Notification", "notification_type": "permission_prompt",
+                     "session_id": "abcdef1234", "cwd": "/a/p"})
+    d.tick(now=0)
+    tally.writes["abcdef1234"] = 1010.0
+    clock[0] = 1011.0
+    d.link.sent.clear()
+    d.tick(now=10)
+    sess = [m for m in d.link.sent if m["t"] == "sessions"][-1]
+    assert sess["items"][0]["s"] == "w"
+
+
+def test_screen_error_does_not_skip_rest_of_tick():
+    d, _ = make()
+    d._send_screens = lambda: (_ for _ in ()).throw(RuntimeError("boom"))
+    d.on_hook_event({"hook_event_name": "Stop", "session_id": "s1234567x", "cwd": "/a/p"})
+    d.tick(now=0)
+    d.link.sent.clear(); d.link.just = True
+    d.tick(now=1)
+    assert "alert" in types(d.link)
+
+
+# ---- 429: menos consultas, guardar o último valor bom ----
+def test_failed_fetch_keeps_last_good_limits_and_backs_off():
+    results = [Limits(40, 20, 3600), None, None, Limits(45, 21, 3000)]
+    calls = []
+
+    def fetch(t):
+        calls.append(t)
+        return results[len(calls) - 1]
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: "t", fetch=fetch,
+               today=lambda: date(2026, 12, 4))
+    d.tick(now=0)
+    d.tick(now=300)                       # falhou: continua mostrando 40%
+    u = [m for m in d.link.sent if m["t"] == "usage"][-1]
+    assert u["h5"] == 40
+    d.tick(now=600); assert len(calls) == 2   # espera 10 min depois da 1a falha
+    d.tick(now=900); assert len(calls) == 3   # falhou de novo: espera 20 min
+    d.tick(now=2000); assert len(calls) == 3
+    d.tick(now=2100); assert len(calls) == 4
+    assert [m for m in d.link.sent if m["t"] == "usage"][-1]["h5"] == 45
+
+
+def test_last_good_limits_expire_after_30min():
+    results = [Limits(40, 20, 3600)] + [None] * 10
+    calls = []
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: "t",
+               fetch=lambda t: (calls.append(t), results[len(calls) - 1])[1], today=lambda: date(2026, 12, 4))
+    for now in range(0, 1900, 5):
+        d.tick(now=now)
+    assert [m for m in d.link.sent if m["t"] == "usage"][-1]["h5"] is None
+    pace = [m for m in d.link.sent if m["t"] == "pace"][-1]
+    assert pace["l2"] == "sem dados do Claude"
+
+
+def test_no_login_message_only_without_token():
+    d, _ = make(token=None)
+    d.tick(now=0)
+    assert [m for m in d.link.sent if m["t"] == "pace"][-1]["l2"] == "sem login do Claude"
+
+
+def test_usage_carries_no_login_flag():
+    d, _ = make(token=None)
+    d.tick(now=0)
+    assert [m for m in d.link.sent if m["t"] == "usage"][-1]["nl"] is True
+
+
+# ---- revisão das animações / 429 ----
+def test_limits_error_does_not_block_heartbeat():
+    calls = []
+
+    def boom():
+        calls.append(1)
+        raise OSError("arquivo de login travado")
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=boom, fetch=lambda t: None,
+               today=lambda: date(2026, 12, 4))
+    d.safe_tick(now=0)
+    d.safe_tick(now=0.2)
+    d.safe_tick(now=5)
+    assert len(calls) == 1                         # não tenta de novo a cada ciclo
+    assert "usage" in types(d.link)                # o heartbeat continua saindo
+
+
+def test_kept_limits_dropped_after_5h_window_resets():
+    clock = [1000.0]
+    lim = Limits(95, 30, 60, reset_5h_at=1060.0)
+    results = [lim, None, None]
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: "t",
+               fetch=lambda t: results.pop(0) if results else None,
+               today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    d.tick(now=0)
+    clock[0] = 1100.0                               # passou do reset: 95% não vale mais
+    d.tick(now=300)
+    assert [m for m in d.link.sent if m["t"] == "usage"][-1]["h5"] is None
