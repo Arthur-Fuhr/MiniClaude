@@ -42,9 +42,9 @@ python -m miniclaude run                # deixa rodando
 - **Clique**: confirma o alerta (ou troca de tela), com um bipe curto. É o único som do aparelho.
 - **Segurar 1,5 s**: silencia o bipe do clique por 1 hora.
 
-### Configurações (última tela do ciclo, "CONFIG")
+### Configurações (última tela do ciclo, "CONFIGURACOES")
 
-- **Segurar** na tela CONFIG: abre o menu.
+- **Segurar** na tela CONFIGURACOES: abre o menu.
 - No menu, **clique** desce pra próxima opção; **segurar** entra na opção.
 - Dentro da opção, **clique** muda o valor; **segurar** confirma (fica salvo mesmo desligando) e volta pra lista.
 - **Voltar** (último item) + segurar: sai do menu. Sem mexer por 1 minuto, ele fecha sozinho sem salvar.
