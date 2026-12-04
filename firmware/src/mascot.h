@@ -24,6 +24,10 @@ void mascot_typing(U8G2& g, int x, int y_base, uint32_t now_ms);
 // Versão pequena dormindo (12x12 px) com um "z" piscando. Tela Agora parada.
 void mascot_small_sleep(U8G2& g, int x, int y_base, uint32_t now_ms);
 
+// Tela de descanso: bonequinho grande (o dobro) dormindo, respirando, com "Z"s subindo.
+// Ocupa ~44x30 px a partir de x, com os pés em y_base.
+void mascot_sleep_big(U8G2& g, int x, int y_base, uint32_t now_ms);
+
 // Entrada: cai do alto (y = -20) até o chão em ~600 ms e quica duas vezes.
 // t_ms = tempo desde que a animação começou.
 void mascot_drop(U8G2& g, int x, int y_base, uint32_t t_ms);

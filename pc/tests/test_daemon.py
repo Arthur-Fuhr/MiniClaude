@@ -320,3 +320,32 @@ def test_usage_carries_no_login_flag():
     d, _ = make(token=None)
     d.tick(now=0)
     assert [m for m in d.link.sent if m["t"] == "usage"][-1]["nl"] is True
+
+
+# ---- revisão das animações / 429 ----
+def test_limits_error_does_not_block_heartbeat():
+    calls = []
+
+    def boom():
+        calls.append(1)
+        raise OSError("arquivo de login travado")
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=boom, fetch=lambda t: None,
+               today=lambda: date(2026, 12, 4))
+    d.safe_tick(now=0)
+    d.safe_tick(now=0.2)
+    d.safe_tick(now=5)
+    assert len(calls) == 1                         # não tenta de novo a cada ciclo
+    assert "usage" in types(d.link)                # o heartbeat continua saindo
+
+
+def test_kept_limits_dropped_after_5h_window_resets():
+    clock = [1000.0]
+    lim = Limits(95, 30, 60, reset_5h_at=1060.0)
+    results = [lim, None, None]
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: "t",
+               fetch=lambda t: results.pop(0) if results else None,
+               today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    d.tick(now=0)
+    clock[0] = 1100.0                               # passou do reset: 95% não vale mais
+    d.tick(now=300)
+    assert [m for m in d.link.sent if m["t"] == "usage"][-1]["h5"] is None

@@ -241,6 +241,53 @@ void test_no_login_and_pace_warn_flags() {
     TEST_ASSERT_FALSE(s.pace_warn);
 }
 
+// ---------- clique seguro e descanso (bonequinho dormindo) ----------
+static DeviceState connected_state(uint32_t at) {
+    DeviceState s;
+    s.apply("{\"t\":\"time\",\"epoch\":1,\"tz\":0}", at);
+    return s;
+}
+
+void test_alert_only_visible_after_boot_and_with_pc() {
+    DeviceState s = connected_state(1000);
+    TEST_ASSERT_FALSE(alert_visible(s, 1000, false));               // sem alerta
+    s.apply("{\"t\":\"alert\",\"kind\":\"done\",\"proj\":\"p\",\"sid\":\"a\"}", 1000);
+    TEST_ASSERT_TRUE(alert_visible(s, 1100, false));
+    TEST_ASSERT_FALSE(alert_visible(s, 1100, true));                // na entrada: não está na tela
+    TEST_ASSERT_FALSE(alert_visible(s, 1000 + 20000, false));       // "sem conexão" por cima
+}
+
+void test_idle_sleeps_after_5_minutes_without_activity() {
+    DeviceState s = connected_state(0);
+    Idle idle;
+    idle.touch(0);
+    TEST_ASSERT_FALSE(idle.update(s, 299000));
+    TEST_ASSERT_TRUE(idle.update(s, 300001));
+    idle.touch(300100);                                             // clique acorda
+    TEST_ASSERT_FALSE(idle.update(s, 300200));
+}
+
+void test_idle_stays_awake_while_claude_works_or_alert() {
+    DeviceState s = connected_state(0);
+    Idle idle;
+    idle.touch(0);
+    s.apply("{\"t\":\"now\",\"state\":\"working\"}", 0);
+    TEST_ASSERT_FALSE(idle.update(s, 400000));                      // trabalhando: acordado
+    s.apply("{\"t\":\"now\",\"state\":\"idle\"}", 400000);
+    TEST_ASSERT_FALSE(idle.update(s, 400000 + 299000));             // conta 5 min a partir daí
+    TEST_ASSERT_TRUE(idle.update(s, 400000 + 300001));
+    s.apply("{\"t\":\"alert\",\"kind\":\"waiting\",\"proj\":\"p\",\"sid\":\"b\"}", 800000);
+    TEST_ASSERT_FALSE(idle.update(s, 800000));                      // alerta acorda na hora
+}
+
+void test_idle_counts_sessions_working_or_waiting() {
+    DeviceState s = connected_state(0);
+    Idle idle;
+    idle.touch(0);
+    s.apply("{\"t\":\"sessions\",\"items\":[{\"n\":\"A\",\"s\":\"a\",\"ago\":1}]}", 0);
+    TEST_ASSERT_FALSE(idle.update(s, 400000));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -266,5 +313,9 @@ int main() {
     RUN_TEST(test_typed_chars);
     RUN_TEST(test_pc_connected);
     RUN_TEST(test_no_login_and_pace_warn_flags);
+    RUN_TEST(test_alert_only_visible_after_boot_and_with_pc);
+    RUN_TEST(test_idle_sleeps_after_5_minutes_without_activity);
+    RUN_TEST(test_idle_stays_awake_while_claude_works_or_alert);
+    RUN_TEST(test_idle_counts_sessions_working_or_waiting);
     return UNITY_END();
 }

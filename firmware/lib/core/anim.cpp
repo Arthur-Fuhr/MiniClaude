@@ -27,3 +27,20 @@ uint8_t typed_chars(uint32_t now_ms, uint32_t start_ms, uint32_t ms_per_char, ui
 bool pc_connected(const DeviceState& s, uint32_t now_ms) {
     return s.last_msg_ms != 0 && now_ms - s.last_msg_ms <= PC_SILENCE_MS;
 }
+
+bool alert_visible(const DeviceState& s, uint32_t now_ms, bool booting) {
+    return !booting && s.current() != nullptr && pc_connected(s, now_ms);
+}
+
+static bool claude_busy(const DeviceState& s) {
+    if (s.current() || s.now_state == 'w' || s.now_state == 'a') return true;
+    for (uint8_t i = 0; i < s.nsess; i++) {
+        if (s.sess[i].s == 'w' || s.sess[i].s == 'a') return true;
+    }
+    return false;
+}
+
+bool Idle::update(const DeviceState& s, uint32_t now_ms) {
+    if (claude_busy(s)) last_active = now_ms;
+    return now_ms - last_active > SLEEP_AFTER_MS;
+}

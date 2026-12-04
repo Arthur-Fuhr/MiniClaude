@@ -60,14 +60,16 @@ void feedback_boot(uint32_t t_ms) {
         else if (seg == 1) set_led(0, down, up);  // verde → azul
         else set_led(up / 2, 0, down);            // azul → apagando
     }
-    set_tone(0);  // entrada silenciosa
+    set_tone((int32_t)(click_until - millis()) > 0 ? 1800 : 0);  // só o bipe de clique
 }
 
-void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted) {
+void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool connected) {
     // Alertas são silenciosos (pedido do usuário): só LED e tela. Som só no clique.
     const Alert* a = s.current();
     uint32_t f = (int32_t)(click_until - now_ms) > 0 ? 1800 : 0;
-    if (a && a->kind == 'd') {
+    if (!connected) {
+        set_led(0, 0, 0);
+    } else if (a && a->kind == 'd') {
         set_led(0, 255, 0);
     } else if (a) {
         set_led(255, 80, 0);

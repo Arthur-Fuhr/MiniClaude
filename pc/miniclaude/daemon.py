@@ -100,9 +100,20 @@ class Daemon:
                     self._waiting.pop(sid, None)
 
         if self._next_limits is None or now >= self._next_limits:
-            self._refresh_limits(now)
-        if self._limits is not None and self._limits_at is not None and now - self._limits_at > LIMITS_STALE_S:
-            self._limits = None  # sem dado novo há muito tempo: melhor "--%" do que número velho
+            # agenda a próxima ANTES de chamar fora: se der exceção, não tenta de novo a cada ciclo
+            self._next_limits = now + LIMITS_EVERY_S
+            try:
+                self._refresh_limits(now)
+            except Exception:
+                self._fails += 1
+                self._next_limits = now + min(LIMITS_EVERY_S * 2 ** self._fails, LIMITS_MAX_BACKOFF_S)
+                log.exception("erro consultando o limite do plano")
+        lim = self._limits
+        if lim is not None:
+            stale = self._limits_at is not None and now - self._limits_at > LIMITS_STALE_S
+            window_over = lim.reset_5h_at is not None and self.wall() > lim.reset_5h_at
+            if stale or window_over:
+                self._limits = None  # número velho (ou de uma janela de 5h que já acabou): melhor "--%"
 
         if replay or self._next_beat is None or now >= self._next_beat:
             self._next_beat = now + HEARTBEAT_S

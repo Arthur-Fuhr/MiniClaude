@@ -5,7 +5,8 @@
 
 void feedback_begin();
 // Buzzer e LED RGB conforme o alerta atual / estado do Claude.
-void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted);
+// connected = false (sem conexão com o PC): LED apagado, pra não mostrar cor velha.
+void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool connected);
 // Bip curto de clique (o único som do aparelho).
 void feedback_click(uint32_t now_ms);
 // Entrada: o LED passa vermelho → verde → azul e apaga no fim. t_ms = tempo desde que ligou.

@@ -20,3 +20,17 @@ uint8_t typed_chars(uint32_t now_ms, uint32_t start_ms, uint32_t ms_per_char, ui
 // O PC mandou alguma coisa nos últimos 15 s?
 static constexpr uint32_t PC_SILENCE_MS = 15000;
 bool pc_connected(const DeviceState& s, uint32_t now_ms);
+
+// O alerta está de fato na tela? (não está durante a entrada nem com "sem conexão" por cima).
+// O clique só confirma alerta visível: não some com alerta que a pessoa não viu.
+bool alert_visible(const DeviceState& s, uint32_t now_ms, bool booting);
+
+// Descanso: depois de 5 min sem clique e sem o Claude ocupado (trabalhando, esperando
+// ou com alerta), o aparelho mostra o bonequinho grande dormindo.
+struct Idle {
+    static constexpr uint32_t SLEEP_AFTER_MS = 5UL * 60 * 1000;
+    uint32_t last_active = 0;
+    void touch(uint32_t now_ms) { last_active = now_ms; }
+    // Atualiza com o estado atual e diz se deve dormir.
+    bool update(const DeviceState& s, uint32_t now_ms);
+};

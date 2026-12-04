@@ -157,11 +157,11 @@ static void draw_sessions(U8G2& g, const DeviceState& s, int dx, uint32_t now_ms
         char name[sizeof x.n];
         strncpy(name, x.n, sizeof name - 1);
         name[sizeof name - 1] = '\0';
-        int avail = 128 - tw - 4 - (dx + 8);
+        int avail = 128 - tw - 4 - 10;  // largura fixa (sem o deslize): o nome não "pisca"
         size_t n = strlen(name);
         while (n > 0 && g.getStrWidth(name) > avail) name[--n] = '\0';
         g.drawStr(dx + 8, y, name);
-        g.drawStr(dx + 128 - tw, y, t.c_str());
+        g.drawStr(dx + 126 - tw, y, t.c_str());  // margem de 2 px, igual às barras
     }
 }
 
@@ -201,6 +201,16 @@ static void draw_ritmo(U8G2& g, const DeviceState& s, int dx, uint32_t now_ms) {
 }
 
 // Tela inteira quando o PC não responde: bonequinho dormindo + como resolver.
+// Descanso: tela cheia com o bonequinho grande dormindo; só a hora pequena em cima.
+static void draw_asleep(U8G2& g, const DeviceState& s, uint32_t now_ms) {
+    char clk[8];
+    clock_text(s, now_ms, clk, sizeof clk);
+    g.setFont(u8g2_font_6x12_tf);
+    g.drawStr(128 - g.getStrWidth(clk), 11, clk);
+    int drift = (now_ms / 60000UL) % 5;  // anda devagar contra marcas no OLED
+    mascot_sleep_big(g, 24 + drift * 3, 63, now_ms);
+}
+
 static void draw_disconnected(U8G2& g, uint32_t now_ms) {
     g.setFont(u8g2_font_6x12_tf);
     g.drawStr(0, 11, "SEM CONEXAO");
@@ -233,13 +243,15 @@ void ui_boot(U8G2& g, uint32_t t_ms) {
 }
 
 void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t screen,
-             uint32_t slide_start_ms) {
+             uint32_t slide_start_ms, bool asleep) {
     g.clearBuffer();
     g.setFontMode(1);
     if (!pc_connected(s, now_ms)) {
         draw_disconnected(g, now_ms);
     } else if (s.current()) {
         draw_alert(g, s, now_ms, muted, false);
+    } else if (asleep) {
+        draw_asleep(g, s, now_ms);
     } else {
         int dx = (now_ms / 60000UL) % 3;  // anda 0..2 px por minuto, contra marcas na tela
         dx += slide_offset(now_ms, slide_start_ms, 150);  // tela nova entra deslizando
