@@ -4,7 +4,6 @@
 // Conta cliques seguidos: cada clique abre uma janela de WINDOW_MS; quando ela fecha sem
 // clique novo, update() entrega quantos foram. No MAX-ésimo entrega na hora (click()).
 // Segurar não passa por aqui: quem usa chama reset() e trata o segurar como sempre.
-// (Mesma classe do app Música; usada também pelo app Discord.)
 class MultiClick {
 public:
     static constexpr uint32_t WINDOW_MS = 350;
