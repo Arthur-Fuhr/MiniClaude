@@ -317,11 +317,11 @@ void test_menu_hold_opens_click_moves_and_wraps() {
     TEST_ASSERT_TRUE(m.mode() == SettingsMenu::Mode::List);
     TEST_ASSERT_EQUAL(0, m.cursor());
     for (uint8_t i = 1; i < SettingsMenu::ITEMS; i++) {
-        m.click(i * 1000);
+        m.click(i);
         TEST_ASSERT_EQUAL(i, m.cursor());
     }
     TEST_ASSERT_EQUAL(SettingsMenu::BACK, m.cursor());     // último = Voltar
-    m.click(99000);
+    m.click(10);
     TEST_ASSERT_EQUAL(0, m.cursor());                      // volta pro topo
     (void)s;
 }
@@ -348,7 +348,7 @@ void test_menu_back_item_exits() {
     SettingsMenu m;
     Settings s;
     m.open(0);
-    for (uint32_t t = 1000; m.cursor() != SettingsMenu::BACK; t += 1000) m.click(t);
+    while (m.cursor() != SettingsMenu::BACK) m.click(1);
     TEST_ASSERT_TRUE(m.hold(s, 2) == SettingsMenu::Action::Exit);
     TEST_ASSERT_FALSE(m.is_open());
     m.open(3);                                             // reabre no topo
@@ -409,48 +409,33 @@ void test_settings_values_map_to_numbers() {
     }
 }
 
-void test_menu_has_no_extras_only_settings_and_back() {
+void test_menu_extras_page_and_game() {
     SettingsMenu m;
-    m.open(0);
-    TEST_ASSERT_EQUAL(SET_COUNT + 1, m.item_count());
-    TEST_ASSERT_EQUAL_STRING("Voltar", m.item_label(SettingsMenu::BACK));
-    for (uint8_t i = 0; i < SET_COUNT; i++) TEST_ASSERT_TRUE(m.item_is_setting(i));
-    TEST_ASSERT_FALSE(m.item_is_setting(SettingsMenu::BACK));
-}
-
-// Segredo: SECRET_CLICKS cliques bem rápidos na lista abrem o joguinho.
-void test_menu_secret_fast_clicks_open_game() {
-    SettingsMenu m;
-    m.open(0);
-    m.click(1000);                                         // cursor no Brilho
-    uint32_t t = 5000;
-    SettingsMenu::Action a = SettingsMenu::Action::None;
-    for (uint8_t i = 0; i < SettingsMenu::SECRET_CLICKS; i++, t += 200) a = m.click(t);
-    TEST_ASSERT_TRUE(a == SettingsMenu::Action::Game);
-    TEST_ASSERT_EQUAL(1, m.cursor());                      // cursor volta pra onde estava
-    TEST_ASSERT_TRUE(m.is_open());
-}
-
-void test_menu_normal_clicks_do_not_open_game() {
-    SettingsMenu m;
-    m.open(0);
-    uint32_t t = 1000;
-    for (int i = 0; i < 30; i++, t += SettingsMenu::SECRET_GAP_MS + 50) {
-        TEST_ASSERT_TRUE(m.click(t) == SettingsMenu::Action::None);  // clicando devagar: nunca
-    }
-    // rápidos, mas com uma pausa no meio: começa a contar de novo
-    t += 1000;
-    for (uint8_t i = 0; i + 1 < SettingsMenu::SECRET_CLICKS; i++, t += 200)
-        TEST_ASSERT_TRUE(m.click(t) == SettingsMenu::Action::None);
-    t += 1000;
-    TEST_ASSERT_TRUE(m.click(t) == SettingsMenu::Action::None);
-    // mudando valor (dentro da opção) também não conta
     Settings s;
+    m.open(0);
+    TEST_ASSERT_EQUAL_STRING("Extras", m.item_label(SettingsMenu::EXTRAS));
+    TEST_ASSERT_EQUAL_STRING("Voltar", m.item_label(SettingsMenu::BACK));
+    TEST_ASSERT_TRUE(m.item_is_setting(SET_VOLUME));
+    TEST_ASSERT_FALSE(m.item_is_setting(SettingsMenu::EXTRAS));
+    while (m.cursor() != SettingsMenu::EXTRAS) m.click(1);
+    TEST_ASSERT_TRUE(m.hold(s, 2) == SettingsMenu::Action::None);
+    TEST_ASSERT_TRUE(m.page() == SettingsMenu::Page::Extras);
+    TEST_ASSERT_EQUAL(0, m.cursor());
+    TEST_ASSERT_EQUAL(SettingsMenu::EXTRA_ITEMS, m.item_count());
+    TEST_ASSERT_FALSE(m.item_is_setting(0));
+    TEST_ASSERT_TRUE(m.hold(s, 3) == SettingsMenu::Action::Game);  // abre o jogo
+    TEST_ASSERT_TRUE(m.is_open());                                 // menu continua por baixo
+    m.click(4);
+    TEST_ASSERT_EQUAL(SettingsMenu::EXTRA_BACK, m.cursor());
+    m.click(5);
+    TEST_ASSERT_EQUAL(0, m.cursor());                              // dá a volta
+    m.click(6);
+    TEST_ASSERT_TRUE(m.hold(s, 7) == SettingsMenu::Action::None);  // Voltar das Extras
+    TEST_ASSERT_TRUE(m.page() == SettingsMenu::Page::Main);
+    TEST_ASSERT_EQUAL(SettingsMenu::EXTRAS, m.cursor());           // volta em cima de Extras
     m.close();
-    m.open(t);
-    m.hold(s, t);
-    for (uint8_t i = 0; i < SettingsMenu::SECRET_CLICKS + 2; i++, t += 100)
-        TEST_ASSERT_TRUE(m.click(t) == SettingsMenu::Action::None);
+    m.open(8);
+    TEST_ASSERT_TRUE(m.page() == SettingsMenu::Page::Main);
 }
 
 // ---------- "pronto" some sozinho ----------
@@ -633,9 +618,7 @@ int main() {
     RUN_TEST(test_list_first_visible_keeps_cursor_on_screen);
     RUN_TEST(test_settings_new_options_defaults_keep_old_behavior);
     RUN_TEST(test_settings_values_map_to_numbers);
-    RUN_TEST(test_menu_has_no_extras_only_settings_and_back);
-    RUN_TEST(test_menu_secret_fast_clicks_open_game);
-    RUN_TEST(test_menu_normal_clicks_do_not_open_game);
+    RUN_TEST(test_menu_extras_page_and_game);
     RUN_TEST(test_done_timeout_counts_from_when_alert_reaches_front);
     RUN_TEST(test_done_timeout_ignores_waiting_alerts);
     RUN_TEST(test_idle_custom_time_and_never);

@@ -42,7 +42,7 @@ python -m miniclaude run                # deixa rodando
 - **Clique**: confirma o alerta (ou troca de tela), com um bipe curto. É o único som do aparelho.
 - **Segurar 1,5 s**: silencia o bipe do clique por 1 hora.
 
-### Configurações (última tela do ciclo, "CONFIGURACOES")
+### Configurações (última tela do ciclo, "CONFIG")
 
 - **Segurar** na tela CONFIG: abre o menu.
 - No menu, **clique** desce pra próxima opção; **segurar** entra na opção.
@@ -54,6 +54,7 @@ python -m miniclaude run                # deixa rodando
   - **Luz** (Ligada/Desligada): o LED colorido.
   - **Descanso** (1 min/5 min/15 min/Nunca): quanto tempo parado até o bonequinho dormir.
   - **Pronto some** (Nunca/1 min/5 min): o aviso PRONTO! sai sozinho depois desse tempo.
+- **Extras → Jogo do pulo**: o bonequinho corre e pula bugs e blocos de erro. Clique pula (e recomeça depois de perder), segurar sai. O recorde fica salvo.
 
 ## Alertas
 

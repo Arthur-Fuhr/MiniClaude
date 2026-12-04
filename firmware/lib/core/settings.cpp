@@ -48,30 +48,22 @@ uint8_t setting_sanitize(uint8_t id, int value) {
 }
 
 const char* SettingsMenu::item_label(uint8_t i) const {
+    if (page_ == Page::Extras) return i == EXTRA_GAME ? "Jogo do pulo" : "Voltar";
+    if (i == EXTRAS) return "Extras";
     if (i == BACK) return "Voltar";
     return setting_label(i);
 }
 
 void SettingsMenu::open(uint32_t now_ms) {
     mode_ = Mode::List;
+    page_ = Page::Main;
     cursor_ = 0;
-    quick_ = 0;
     last_ms_ = now_ms;
 }
 
 SettingsMenu::Action SettingsMenu::click(uint32_t now_ms) {
-    bool fast = quick_ > 0 && now_ms - last_ms_ <= SECRET_GAP_MS;
     last_ms_ = now_ms;
     if (mode_ == Mode::List) {
-        if (!fast) {
-            quick_ = 0;
-            quick_from_ = cursor_;
-        }
-        if (++quick_ >= SECRET_CLICKS) {  // segredo: abre o joguinho
-            quick_ = 0;
-            cursor_ = quick_from_;
-            return Action::Game;
-        }
         cursor_ = (uint8_t)((cursor_ + 1) % item_count());
     } else if (mode_ == Mode::Edit) {
         draft_ = (uint8_t)((draft_ + 1) % setting_options(cursor_));
@@ -81,11 +73,19 @@ SettingsMenu::Action SettingsMenu::click(uint32_t now_ms) {
 
 SettingsMenu::Action SettingsMenu::hold(Settings& s, uint32_t now_ms) {
     last_ms_ = now_ms;
-    quick_ = 0;
-    if (mode_ == Mode::List) {
+    if (mode_ == Mode::List && page_ == Page::Extras) {
+        if (cursor_ == EXTRA_GAME) return Action::Game;
+        page_ = Page::Main;
+        cursor_ = EXTRAS;
+    } else if (mode_ == Mode::List) {
         if (cursor_ == BACK) {
             mode_ = Mode::Closed;
             return Action::Exit;
+        }
+        if (cursor_ == EXTRAS) {
+            page_ = Page::Extras;
+            cursor_ = 0;
+            return Action::None;
         }
         draft_ = s.v[cursor_];
         mode_ = Mode::Edit;
