@@ -75,17 +75,18 @@ static void draw_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool mute
         g.drawBox(0, 0, 128, 64);
         g.setDrawColor(0);
     }
-    draw_status(g, s, now_ms, muted, a->kind == 'w' ? "ESPERANDO VOCE" : "PRONTO!");
+    // "pronto": o nome do projeto vai na barra de cima e o PRONTO! fica grande embaixo
+    draw_status(g, s, now_ms, muted, a->kind == 'w' ? "ESPERANDO VOCE" : a->proj);
     char more[6] = "";
     if (s.qlen > 1) snprintf(more, sizeof more, "+%u", s.qlen - 1);
     if (a->kind == 'd') {
-        // bonequinho pulando à esquerda, nome do projeto à direita; nada de "aperte o botao"
+        // bonequinho pulando à esquerda, PRONTO! bem grande à direita
         mascot_draw(g, 4, 59, now_ms);
-        const int tx = 32, tw = 128 - tx;
-        g.setFont(u8g2_font_7x14B_tf);
-        if (g.getStrWidth(a->proj) > tw) g.setFont(u8g2_font_6x12_tf);
-        int w = g.getStrWidth(a->proj);
-        g.drawStr(tx + (w < tw ? (tw - w) / 2 : 0), 46, a->proj);
+        const int tx = 30, tw = 128 - tx;
+        g.setFont(u8g2_font_logisoso18_tr);
+        if (g.getStrWidth("PRONTO!") > tw) g.setFont(u8g2_font_helvB14_tr);
+        int w = g.getStrWidth("PRONTO!");
+        g.drawStr(tx + (tw - w) / 2, 50, "PRONTO!");
         g.setFont(u8g2_font_6x12_tf);
         if (more[0]) g.drawStr(128 - g.getStrWidth(more), 62, more);
     } else {
