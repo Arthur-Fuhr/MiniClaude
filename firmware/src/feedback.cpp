@@ -25,9 +25,11 @@ static uint32_t click_until = 0;
 static uint32_t beep_freq = 1800;
 static bool sound_on = true;
 static bool led_on = true;
+static bool mic_off = false;
 
 void feedback_set_sound(bool on) { sound_on = on; }
 void feedback_set_led(bool on) { led_on = on; }
+void feedback_set_mic_off(bool off) { mic_off = off; }
 
 void feedback_click(uint32_t now_ms) { feedback_beep(now_ms, 1800, 40); }
 
@@ -166,6 +168,8 @@ void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool con
         set_led(0, on ? 255 : 0, 0);
     } else if (a) {
         set_led(255, 80, 0);
+    } else if (mic_off) {
+        set_led(150, 0, 0);  // mudo no Discord: vermelho firme (o do limite é bem fraquinho)
     } else {
         // parado: cor do limite (azul / amarelo / vermelho) fraquinha;
         // trabalhando: a mesma cor "respirando"

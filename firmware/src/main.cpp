@@ -146,6 +146,7 @@ void loop() {
     else {
         feedback_set_bomb(busy ? Cs2Overlay::None : bomb, cs2_bomb_left_ms(state.cs2, now),
                           cs2_is_quiet(state.cs2));
+        feedback_set_mic_off((state.apps_on & APP_BIT_DISCORD) && discord_mic_off(state.dc, now));
         feedback_update(state, now, muted, pc_connected(state, now));
     }
 

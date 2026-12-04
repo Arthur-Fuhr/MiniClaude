@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "cs2.h"
+#include "discord.h"
 
 struct Alert {
     char kind;      // 'd' = pronto, 'w' = esperando você
@@ -57,6 +58,7 @@ struct DeviceState {
     // Apps opcionais instalados no PC (bits APP_BIT_*): só esses aparecem no menu.
     uint8_t apps_on = 0;
     Cs2 cs2;
+    Discord dc;  // app Discord (mensagem "dc")
 
     bool apply(const char* json_line, uint32_t now_ms);
     void ack();

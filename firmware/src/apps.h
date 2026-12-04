@@ -41,6 +41,7 @@ struct App {
 
 extern const App APP_CLAUDE;
 extern const App APP_CS2;
+extern const App APP_DISCORD;
 extern const App APP_SETTINGS;
 
 // Todos os apps que existem, na ordem do menu. APP_BITS[i] = bit do app opcional (cs2.h),
