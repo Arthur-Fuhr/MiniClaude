@@ -56,11 +56,11 @@ def test_first_tick_sends_usage_and_time():
     assert "time" in types(d.link)
 
 
-def test_limits_fetched_every_60s_only():
+def test_limits_fetched_every_5min_only():
     d, calls = make()
-    d.tick(now=0); d.tick(now=5); d.tick(now=59)
+    d.tick(now=0); d.tick(now=5); d.tick(now=299)
     assert len(calls) == 1
-    d.tick(now=60)
+    d.tick(now=300)
     assert len(calls) == 2
 
 
@@ -275,3 +275,42 @@ def test_screen_error_does_not_skip_rest_of_tick():
     d.link.sent.clear(); d.link.just = True
     d.tick(now=1)
     assert "alert" in types(d.link)
+
+
+# ---- 429: menos consultas, guardar o último valor bom ----
+def test_failed_fetch_keeps_last_good_limits_and_backs_off():
+    results = [Limits(40, 20, 3600), None, None, Limits(45, 21, 3000)]
+    calls = []
+
+    def fetch(t):
+        calls.append(t)
+        return results[len(calls) - 1]
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: "t", fetch=fetch,
+               today=lambda: date(2026, 12, 4))
+    d.tick(now=0)
+    d.tick(now=300)                       # falhou: continua mostrando 40%
+    u = [m for m in d.link.sent if m["t"] == "usage"][-1]
+    assert u["h5"] == 40
+    d.tick(now=600); assert len(calls) == 2   # espera 10 min depois da 1a falha
+    d.tick(now=900); assert len(calls) == 3   # falhou de novo: espera 20 min
+    d.tick(now=2000); assert len(calls) == 3
+    d.tick(now=2100); assert len(calls) == 4
+    assert [m for m in d.link.sent if m["t"] == "usage"][-1]["h5"] == 45
+
+
+def test_last_good_limits_expire_after_30min():
+    results = [Limits(40, 20, 3600)] + [None] * 10
+    calls = []
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: "t",
+               fetch=lambda t: (calls.append(t), results[len(calls) - 1])[1], today=lambda: date(2026, 12, 4))
+    for now in range(0, 1900, 5):
+        d.tick(now=now)
+    assert [m for m in d.link.sent if m["t"] == "usage"][-1]["h5"] is None
+    pace = [m for m in d.link.sent if m["t"] == "pace"][-1]
+    assert pace["l2"] == "sem dados do Claude"
+
+
+def test_no_login_message_only_without_token():
+    d, _ = make(token=None)
+    d.tick(now=0)
+    assert [m for m in d.link.sent if m["t"] == "pace"][-1]["l2"] == "sem login do Claude"

@@ -66,7 +66,8 @@ def test_old_samples_dropped_and_reset_change_clears():
 
 def test_without_limits():
     p = PaceTracker(tz=BRT)
-    assert p.lines(T0, None) == ("5h: --%", "sem login do Claude", "Semana --%")
+    assert p.lines(T0, None) == ("5h: --%", "sem dados do Claude", "Semana --%")
+    assert p.lines(T0, None, no_login=True) == ("5h: --%", "sem login do Claude", "Semana --%")
 
 
 def test_reset_jitter_does_not_clear_samples():

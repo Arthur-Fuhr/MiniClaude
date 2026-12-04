@@ -17,7 +17,9 @@ from .sessions import SessionTracker
 log = logging.getLogger(__name__)
 
 HEARTBEAT_S = 5
-LIMITS_EVERY_S = 60
+LIMITS_EVERY_S = 300          # o endpoint de uso devolve 429 se consultado a cada minuto
+LIMITS_MAX_BACKOFF_S = 1800
+LIMITS_STALE_S = 1800
 MAX_ALERTS = 4
 # Escrita no transcript até X s depois do aviso ainda é do próprio pedido de permissão.
 WAITING_GRACE_S = 5
@@ -38,7 +40,10 @@ class Daemon:
         self._events: list[dict] = []
         self._lock = threading.Lock()
         self._limits = None
+        self._limits_at: float | None = None
         self._next_limits = None
+        self._fails = 0
+        self._no_login = False
         self._next_beat = None
         self._now_msg: bytes | None = None
         self._alerts: list[tuple[str, bytes]] = []  # (sid, mensagem), igual à fila do firmware
@@ -95,10 +100,9 @@ class Daemon:
                     self._waiting.pop(sid, None)
 
         if self._next_limits is None or now >= self._next_limits:
-            self._next_limits = now + LIMITS_EVERY_S
-            token = self.token_getter()
-            self._limits = self.fetch(token) if token else None
-            self.pace.add(self.wall(), self._limits)
+            self._refresh_limits(now)
+        if self._limits is not None and self._limits_at is not None and now - self._limits_at > LIMITS_STALE_S:
+            self._limits = None  # sem dado novo há muito tempo: melhor "--%" do que número velho
 
         if replay or self._next_beat is None or now >= self._next_beat:
             self._next_beat = now + HEARTBEAT_S
@@ -110,12 +114,37 @@ class Daemon:
                 for _, m in self._alerts:
                     self.link.send(m)
 
+    def _refresh_limits(self, now: float) -> None:
+        """Consulta o limite do plano. O endpoint devolve 429 se consultado demais:
+        a cada 5 min, e quando falha espera 10, 20, 30 min mantendo o último valor bom."""
+        token = self.token_getter()
+        self._no_login = not token
+        if not token:
+            self._limits = None
+            self._next_limits = now + LIMITS_EVERY_S
+            return
+        lim = self.fetch(token)
+        if lim is None:
+            self._fails += 1
+            self._next_limits = now + min(LIMITS_EVERY_S * 2 ** self._fails, LIMITS_MAX_BACKOFF_S)
+            log.warning("consulta do limite falhou (%d seguidas); próxima em %d s",
+                        self._fails, self._next_limits - now)
+            return
+        self._fails = 0
+        self._limits, self._limits_at = lim, now
+        self._next_limits = now + LIMITS_EVERY_S
+        self.pace.add(self.wall(), lim)
+
     def _send_status(self) -> None:
         self.tally.scan()
         lim = self._limits
+        rst = None
+        if lim:
+            rst = lim.reset_5h_s
+            if lim.reset_5h_at is not None:  # conta pelo relógio entre uma consulta e outra
+                rst = max(0, int(lim.reset_5h_at - self.wall()))
         self.link.send(usage_msg(lim.h5 if lim else None, lim.wk if lim else None,
-                                 self.tally.tokens_on(self.today()),
-                                 lim.reset_5h_s if lim else None))
+                                 self.tally.tokens_on(self.today()), rst))
         local = datetime.now().astimezone()
         self.link.send(time_msg(int(local.timestamp()), int(local.utcoffset().total_seconds())))
         try:
@@ -139,7 +168,7 @@ class Daemon:
             m = now_msg(state, n=cur["n"], act=act, since=int(wall - cur["since"]))
         self._now_msg = m
         self.link.send(m)
-        self.link.send(pace_msg(*self.pace.lines(wall, self._limits)))
+        self.link.send(pace_msg(*self.pace.lines(wall, self._limits, no_login=self._no_login)))
 
     def _clear_answered_permissions(self) -> None:
         """O usuário aprovou/negou no app: a sessão voltou a escrever no transcript."""

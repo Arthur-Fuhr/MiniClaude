@@ -35,9 +35,9 @@ class PaceTracker:
     def _clock(self, ts: float) -> datetime:
         return datetime.fromtimestamp(ts, self.tz) if self.tz else datetime.fromtimestamp(ts).astimezone()
 
-    def lines(self, now: float, limits: Limits | None) -> tuple[str, str, str]:
+    def lines(self, now: float, limits: Limits | None, no_login: bool = False) -> tuple[str, str, str]:
         if not limits or limits.h5 is None:
-            return "5h: --%", "sem login do Claude", "Semana --%"
+            return "5h: --%", "sem login do Claude" if no_login else "sem dados do Claude", "Semana --%"
         rate = self._rate(now)
         cur = limits.h5_precise if limits.h5_precise is not None else float(limits.h5)
         l1 = f"5h: {limits.h5}%" if rate is None else f"5h: {limits.h5}% ({rate:+.0f}%/h)"
