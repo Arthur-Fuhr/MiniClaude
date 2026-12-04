@@ -91,7 +91,8 @@ void mascot_sleep(U8G2& g, int x, int y_base, uint32_t now_ms) {
     for (int i = 0; i < 3; i++) {
         uint32_t p = (now_ms + i * 500) % 1500;
         int rise = (int)(p * 12 / 1500);
-        int zx = x + 20 + i * 2 + (int)(p / 750);  // até x+25: não encosta no texto ao lado
+        int zx = x + 14 + i * 2 + (int)(p / 750);  // sobe em cima da cabeça, até x+24:
+                                                   // não atravessa o texto ao lado
         int zy = top - 1 - rise;
         if (zy > 18) g.drawStr(zx, zy, "z");
     }
@@ -172,7 +173,7 @@ void mascot_sleep_big(U8G2& g, int x, int y_base, uint32_t now_ms) {
         int rise = (int)(p * 18 / 2100);
         int zx = x + 44 + i * 9;
         int zy = top + 4 - rise;
-        if (zy > 28 && zx < 122) g.drawStr(zx, zy, "Z");
+        if (zy > 9 && zx < 122) g.drawStr(zx, zy, "Z");
     }
 }
 

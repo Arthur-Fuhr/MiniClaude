@@ -351,14 +351,11 @@ static void draw_game(U8G2& g, const Game& game, uint32_t best, uint32_t now_ms)
 }
 
 // Tela inteira quando o PC não responde: bonequinho dormindo + como resolver.
-// Descanso: tela cheia com o bonequinho grande dormindo; só a hora pequena em cima.
-static void draw_asleep(U8G2& g, const DeviceState& s, uint32_t now_ms) {
-    char clk[8];
-    clock_text(s, now_ms, clk, sizeof clk);
-    g.setFont(u8g2_font_6x12_tf);
-    g.drawStr(128 - g.getStrWidth(clk), 11, clk);
-    int drift = (now_ms / 60000UL) % 5;  // anda devagar contra marcas no OLED
-    mascot_sleep_big(g, 24 + drift * 3, 63, now_ms);
+// Descanso: tela cheia com o bonequinho grande dormindo, no meio da tela (sem a hora).
+static void draw_asleep(U8G2& g, uint32_t now_ms) {
+    // bonequinho (44 px de largura) no meio da tela; anda ±6 px por minuto contra marcas no OLED
+    int drift = (int)((now_ms / 60000UL) % 5) * 3 - 6;
+    mascot_sleep_big(g, (128 - 44) / 2 + drift, 50, now_ms);
 }
 
 static void draw_disconnected(U8G2& g, uint32_t now_ms) {
@@ -409,7 +406,7 @@ void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t
     } else if (s.current()) {
         draw_alert(g, s, now_ms, muted, false);
     } else if (asleep) {
-        draw_asleep(g, s, now_ms);
+        draw_asleep(g, now_ms);
     } else {
         int dx = (now_ms / 60000UL) % 3;  // anda 0..2 px por minuto, contra marcas na tela
         dx += slide_offset(now_ms, slide_start_ms, 150);  // tela nova entra deslizando
