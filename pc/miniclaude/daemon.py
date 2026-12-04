@@ -1,0 +1,135 @@
+"""Loop principal: junta tokens, limites e ganchos e manda pro aparelho."""
+from __future__ import annotations
+
+import json
+import logging
+import threading
+import time
+from datetime import date, datetime
+
+from .alerts import handle_hook_event
+from .protocol import SID_LEN, parse_device_line, time_msg, usage_msg
+
+log = logging.getLogger(__name__)
+
+HEARTBEAT_S = 5
+LIMITS_EVERY_S = 60
+MAX_ALERTS = 4
+
+
+class Daemon:
+    def __init__(self, link, tally, token_getter, fetch, today=date.today):
+        self.link = link
+        self.tally = tally
+        self.token_getter = token_getter
+        self.fetch = fetch
+        self.today = today
+        self._events: list[dict] = []
+        self._lock = threading.Lock()
+        self._limits = None
+        self._next_limits = None
+        self._next_beat = None
+        self._now_msg: bytes | None = None
+        self._alerts: list[tuple[str, bytes]] = []  # (sid, mensagem), igual à fila do firmware
+
+    # chamado pela thread do servidor HTTP
+    def on_hook_event(self, event: dict) -> None:
+        with self._lock:
+            self._events.append(event)
+
+    def tick(self, now: float) -> None:
+        replay = self.link.take_just_connected()
+        for raw in self.link.read_lines():
+            msg = parse_device_line(raw)
+            if not msg:
+                continue
+            if msg["t"] == "hello":
+                log.info("aparelho ligou (fw %s)", msg.get("fw"))
+                replay = True
+            elif msg["t"] == "ack" and self._alerts:
+                self._alerts.pop(0)
+
+        with self._lock:
+            events, self._events = self._events, []
+        for ev in events:
+            for m in handle_hook_event(ev):
+                self._track(m)
+                self.link.send(m)
+
+        if self._next_limits is None or now >= self._next_limits:
+            self._next_limits = now + LIMITS_EVERY_S
+            token = self.token_getter()
+            self._limits = self.fetch(token) if token else None
+
+        if replay or self._next_beat is None or now >= self._next_beat:
+            self._next_beat = now + HEARTBEAT_S
+            self._send_status()
+            if replay:
+                if self._now_msg:
+                    self.link.send(self._now_msg)
+                for _, m in self._alerts:
+                    self.link.send(m)
+
+    def _send_status(self) -> None:
+        self.tally.scan()
+        lim = self._limits
+        self.link.send(usage_msg(lim.h5 if lim else None, lim.wk if lim else None,
+                                 self.tally.tokens_on(self.today()),
+                                 lim.reset_5h_s if lim else None))
+        local = datetime.now().astimezone()
+        self.link.send(time_msg(int(local.timestamp()), int(local.utcoffset().total_seconds())))
+
+    def _track(self, m: bytes) -> None:
+        d = json.loads(m)
+        if d["t"] == "now":
+            self._now_msg = m
+        elif d["t"] == "alert":
+            self._alerts = [a for a in self._alerts if a[0] != d["sid"]] + [(d["sid"], m)]
+            self._alerts = self._alerts[-MAX_ALERTS:]
+        elif d["t"] == "clear":
+            self._alerts = [a for a in self._alerts if a[0] != d["sid"][:SID_LEN]]
+
+
+def main(argv=None) -> int:
+    import argparse
+    from pathlib import Path
+
+    from .claude_data import TokenTally
+    from .config import DEFAULT_PATH, load_config, save_config
+    from .hook_server import PORT, start_hook_server
+    from .serial_link import SerialLink, find_port
+    from .usage_api import fetch_limits, read_oauth_token
+
+    ap = argparse.ArgumentParser(prog="miniclaude")
+    ap.add_argument("--connect-account", action="store_true")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
+                        format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+
+    cfg = load_config()
+    if args.connect_account:
+        ans = input("Conectar à sua conta do Claude para ver o limite do plano? [s/N] ")
+        cfg["account_connected"] = ans.strip().lower() in ("s", "sim", "y", "yes")
+        save_config(DEFAULT_PATH, cfg)
+
+    claude_dir = Path.home() / ".claude"
+    token_getter = (lambda: read_oauth_token(claude_dir)) if cfg["account_connected"] else (lambda: None)
+    if cfg["account_connected"] and not token_getter():
+        log.warning("login do Claude não encontrado: limite do plano vai aparecer como --%%")
+
+    port_finder = (lambda: cfg["port"]) if cfg["port"] else find_port
+    d = Daemon(SerialLink(port_finder=port_finder), TokenTally(claude_dir / "projects"),
+               token_getter, fetch_limits)
+    try:
+        start_hook_server(d.on_hook_event)
+    except OSError:
+        log.error("porta %d ocupada: o MiniClaude já está rodando?", PORT)
+        return 1
+    log.info("MiniClaude rodando. Ctrl+C para sair.")
+    try:
+        while True:
+            d.tick(time.monotonic())
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        return 0
