@@ -4,6 +4,7 @@
 
 #include "config.h"
 #include "format.h"
+#include "mascot.h"
 
 static const int BAR_W = 60;
 
@@ -75,14 +76,24 @@ static void draw_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool mute
         g.setDrawColor(0);
     }
     draw_status(g, s, now_ms, muted, a->kind == 'w' ? "ESPERANDO VOCE" : "PRONTO!");
-    g.setFont(u8g2_font_7x14B_tf);
-    draw_centered(g, 38, a->proj);
-    g.setFont(u8g2_font_6x12_tf);
-    draw_centered(g, 58, "aperte o botao");
-    if (s.qlen > 1) {
-        char more[6];
-        snprintf(more, sizeof more, "+%u", s.qlen - 1);
-        g.drawStr(0, 58, more);
+    char more[6] = "";
+    if (s.qlen > 1) snprintf(more, sizeof more, "+%u", s.qlen - 1);
+    if (a->kind == 'd') {
+        // bonequinho pulando à esquerda, nome do projeto à direita; nada de "aperte o botao"
+        mascot_draw(g, 4, 59, now_ms);
+        const int tx = 32, tw = 128 - tx;
+        g.setFont(u8g2_font_7x14B_tf);
+        if (g.getStrWidth(a->proj) > tw) g.setFont(u8g2_font_6x12_tf);
+        int w = g.getStrWidth(a->proj);
+        g.drawStr(tx + (w < tw ? (tw - w) / 2 : 0), 46, a->proj);
+        g.setFont(u8g2_font_6x12_tf);
+        if (more[0]) g.drawStr(128 - g.getStrWidth(more), 62, more);
+    } else {
+        g.setFont(u8g2_font_7x14B_tf);
+        draw_centered(g, 38, a->proj);
+        g.setFont(u8g2_font_6x12_tf);
+        draw_centered(g, 58, "aperte o botao");
+        if (more[0]) g.drawStr(0, 58, more);
     }
     g.setDrawColor(1);
 }
