@@ -52,3 +52,27 @@ def test_reader_incremental(tmp_path):
 def test_reader_missing_file():
     assert ActivityReader().last("/nao/existe.jsonl") is None
     assert ActivityReader().last(None) is None
+
+
+def test_first_read_only_looks_at_the_tail(tmp_path):
+    p = tmp_path / "s.jsonl"
+    filler = json.dumps({"type": "user", "message": {"content": "x" * 200}}) + "\n"
+    p.write_text(_line("Read", {"file_path": "/a/antigo.py"}) + filler * 20 + _line("Edit", {"file_path": "/a/novo.py"}),
+                 encoding="utf-8")
+    r = ActivityReader(tail=1000)
+    assert r.last(str(p)) == "Editando novo.py"
+    r2 = ActivityReader(tail=1000)
+    p.write_text(_line("Read", {"file_path": "/a/antigo.py"}) + filler * 20, encoding="utf-8")
+    assert r2.last(str(p)) is None                   # a ação antiga ficou fora da janela
+
+
+def test_forget_ignores_previous_turn(tmp_path):
+    p = tmp_path / "s.jsonl"
+    p.write_text(_line("Edit", {"file_path": "/a/ui.cpp"}), encoding="utf-8")
+    r = ActivityReader()
+    assert r.last(str(p)) == "Editando ui.cpp"
+    r.forget(str(p))                                 # nova mensagem do usuário
+    assert r.last(str(p)) is None
+    with p.open("a", encoding="utf-8") as f:
+        f.write(_line("Read", {"file_path": "/a/x.md"}))
+    assert r.last(str(p)) == "Lendo x.md"

@@ -67,3 +67,20 @@ def test_old_samples_dropped_and_reset_change_clears():
 def test_without_limits():
     p = PaceTracker(tz=BRT)
     assert p.lines(T0, None) == ("5h: --%", "sem login do Claude", "Semana --%")
+
+
+def test_reset_jitter_does_not_clear_samples():
+    p = PaceTracker(tz=BRT)
+    p.add(T0, lim(20))
+    jitter = Limits(h5=25, wk=18, reset_5h_s=None, h5_precise=25.0, reset_5h_at=RESET_5H + 0.4, wk_reset_at=WK_RESET)
+    p.add(T0 + 600, jitter)
+    assert p.lines(T0 + 600, jitter)[1] == "Bate 100% as 16:40"
+
+
+def test_tiny_rate_without_reset_does_not_crash():
+    p = PaceTracker(tz=BRT)
+    a = Limits(h5=1, wk=1, reset_5h_s=None, h5_precise=1.0, reset_5h_at=None, wk_reset_at=None)
+    b = Limits(h5=1, wk=1, reset_5h_s=None, h5_precise=1.0000000001, reset_5h_at=None, wk_reset_at=None)
+    p.add(T0, a)
+    p.add(T0 + 600, b)
+    assert p.lines(T0 + 600, b)[1] == "Nao bate ate o reset"

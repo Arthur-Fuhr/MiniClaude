@@ -11,7 +11,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-EVENTS = ("UserPromptSubmit", "Stop", "Notification")
+EVENTS = ("UserPromptSubmit", "Stop", "Notification", "SessionEnd")
 MARKER = "miniclaude.hook"
 MARKERS = ("miniclaude.hook", "miniclaude-hook")  # dev (python -m) e exe instalado
 SETTINGS = Path.home() / ".claude" / "settings.json"

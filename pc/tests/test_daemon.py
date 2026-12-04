@@ -218,9 +218,13 @@ def test_heartbeat_sends_sessions_now_and_pace(tmp_path):
     clock = [1000.0]
     d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: "t",
                fetch=lambda t: Limits(78, 31, 6120), today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    p = tmp_path / "s.jsonl"
+    p.write_text("", encoding="utf-8")
     d.on_hook_event({"hook_event_name": "UserPromptSubmit", "session_id": "s1", "cwd": "/a/Proj",
-                     "transcript_path": _transcript_with_tool(tmp_path)})
+                     "transcript_path": str(p)})
     d.tick(now=0)
+    assert [m for m in d.link.sent if m["t"] == "now"][-1]["act"] == "Pensando..."
+    p.write_text(open(_transcript_with_tool(tmp_path / ".."), encoding="utf-8").read(), encoding="utf-8")
     clock[0] = 1030.0
     d.link.sent.clear()
     d.tick(now=5)
@@ -245,3 +249,29 @@ def test_now_without_sessions():
     d.tick(now=0)
     now = [m for m in d.link.sent if m["t"] == "now"][-1]
     assert now["act"] == "Nenhuma sessao"
+
+
+def test_permission_answered_sets_session_back_to_working():
+    clock = [1000.0]
+    tally = ActivityTally()
+    d = Daemon(link=FakeLink(), tally=tally, token_getter=lambda: None, fetch=lambda t: None,
+               today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    d.on_hook_event({"hook_event_name": "Notification", "notification_type": "permission_prompt",
+                     "session_id": "abcdef1234", "cwd": "/a/p"})
+    d.tick(now=0)
+    tally.writes["abcdef1234"] = 1010.0
+    clock[0] = 1011.0
+    d.link.sent.clear()
+    d.tick(now=10)
+    sess = [m for m in d.link.sent if m["t"] == "sessions"][-1]
+    assert sess["items"][0]["s"] == "w"
+
+
+def test_screen_error_does_not_skip_rest_of_tick():
+    d, _ = make()
+    d._send_screens = lambda: (_ for _ in ()).throw(RuntimeError("boom"))
+    d.on_hook_event({"hook_event_name": "Stop", "session_id": "s1234567x", "cwd": "/a/p"})
+    d.tick(now=0)
+    d.link.sent.clear(); d.link.just = True
+    d.tick(now=1)
+    assert "alert" in types(d.link)

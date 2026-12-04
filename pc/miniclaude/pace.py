@@ -19,7 +19,8 @@ class PaceTracker:
     def add(self, now: float, limits: Limits | None) -> None:
         if not limits or limits.h5_precise is None:
             return
-        if limits.reset_5h_at != self._reset_at:  # nova janela de 5h: velocidade antiga não vale
+        old, new = self._reset_at, limits.reset_5h_at
+        if (old is None) != (new is None) or (old is not None and abs(new - old) > 60):  # nova janela de 5h
             self._samples = []
             self._reset_at = limits.reset_5h_at
         self._samples.append((now, limits.h5_precise))
@@ -46,7 +47,8 @@ class PaceTracker:
             l2 = "Nao bate ate o reset"
         else:
             hit = now + (100 - cur) / rate * 3600
-            if limits.reset_5h_at is not None and hit >= limits.reset_5h_at:
+            limit = limits.reset_5h_at if limits.reset_5h_at is not None else now + 5 * 3600
+            if hit >= limit:
                 l2 = "Nao bate ate o reset"
             else:
                 l2 = f"Bate 100% as {self._clock(hit):%H:%M}"

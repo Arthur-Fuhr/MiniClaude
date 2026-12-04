@@ -78,7 +78,7 @@ def test_install_when_settings_missing(tmp_path):
 
 def test_hook_fast_when_daemon_down():
     best = min(run_hook(b'{"hook_event_name":"Stop"}')[1] for _ in range(3))
-    assert best < 0.35
+    assert best < 0.5  # limite do plano: < 0,5 s (0,35 dava falso negativo com a máquina ocupada)
 
 
 def test_installed_command_isolates_import_path():

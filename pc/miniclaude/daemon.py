@@ -32,9 +32,9 @@ class Daemon:
         self.today = today
         self.wall = wall
         self._waiting: dict[str, float] = {}
-        self.sessions = SessionTracker()
+        self.sessions = SessionTracker(last_write=getattr(tally, "last_write", None))
         self.activity = ActivityReader()
-        self.pace = PaceTracker()  # session_id completo -> quando pediu permissão
+        self.pace = PaceTracker()
         self._events: list[dict] = []
         self._lock = threading.Lock()
         self._limits = None
@@ -82,6 +82,8 @@ class Daemon:
             log.info("evento %s (%s)", ev.get("hook_event_name"), str(ev.get("session_id", ""))[:8])
             sid = ev.get("session_id")
             self.sessions.on_event(ev, self.wall())
+            if ev.get("hook_event_name") == "UserPromptSubmit":
+                self.activity.forget(ev.get("transcript_path"))
             msgs = handle_hook_event(ev)
             for m in msgs:
                 self._track(m)
@@ -100,8 +102,8 @@ class Daemon:
 
         if replay or self._next_beat is None or now >= self._next_beat:
             self._next_beat = now + HEARTBEAT_S
-            self._send_status()
             self._clear_answered_permissions()
+            self._send_status()
             if replay:
                 if self._now_msg:
                     self.link.send(self._now_msg)
@@ -116,7 +118,10 @@ class Daemon:
                                  lim.reset_5h_s if lim else None))
         local = datetime.now().astimezone()
         self.link.send(time_msg(int(local.timestamp()), int(local.utcoffset().total_seconds())))
-        self._send_screens()
+        try:
+            self._send_screens()
+        except Exception:
+            log.exception("erro montando as telas (o resto do ciclo continua)")
 
     def _send_screens(self) -> None:
         """Telas Sessões, Agora e Ritmo: o PC manda os textos prontos."""
@@ -145,6 +150,7 @@ class Daemon:
             wrote = last_write(sid)
             if wrote is not None and wrote > asked_at + WAITING_GRACE_S:
                 del self._waiting[sid]
+                self.sessions.mark_working(sid, self.wall())
                 m = clear_msg(sid)
                 self._track(m)
                 self.link.send(m)

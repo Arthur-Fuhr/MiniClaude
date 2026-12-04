@@ -67,3 +67,29 @@ def test_current_is_most_recent():
     t.on_event(ev("UserPromptSubmit", "a", cwd="/p/A", transcript_path="/t/a.jsonl"), now=20)
     cur = t.current(now=25)
     assert cur["sid"] == "a" and cur["transcript"] == "/t/a.jsonl" and cur["s"] == "w"
+
+
+# ---- revisão ----
+def test_working_session_goes_idle_when_transcript_stops():
+    writes = {"a": 100.0}
+    t = SessionTracker(last_write=lambda sid: writes.get(sid))
+    t.on_event(ev("UserPromptSubmit", "a"), now=100)
+    assert t.items(now=600)[0]["s"] == "w"          # 500 s sem escrever: ainda trabalhando
+    assert t.items(now=800)[0]["s"] == "i"          # > 10 min sem escrever: parado (Esc, fechou)
+    writes["a"] = 790.0
+    t2 = SessionTracker(last_write=lambda sid: writes.get(sid))
+    t2.on_event(ev("UserPromptSubmit", "a"), now=100)
+    assert t2.items(now=800)[0]["s"] == "w"         # escreveu há pouco
+
+
+def test_mark_working_after_permission_answered():
+    t = SessionTracker()
+    t.on_event(ev("Notification", "a", notification_type="permission_prompt"), now=0)
+    t.mark_working("a", now=50)
+    assert t.items(now=60) == [{"n": "Proj", "s": "w", "ago": 10}]
+    t.mark_working("nao-existe", now=60)
+
+
+def test_session_end_hook_is_installed():
+    from miniclaude.install_hooks import EVENTS
+    assert "SessionEnd" in EVENTS
