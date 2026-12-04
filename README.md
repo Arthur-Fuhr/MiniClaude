@@ -18,13 +18,13 @@ pio run -t upload
 
 ```powershell
 pip install -e pc
-python -m miniclaude.install_hooks      # liga os avisos do Claude Code (faz backup do settings.json)
-python -m miniclaude --connect-account  # pergunta se pode usar seu login do Claude pro limite do plano
-python -m miniclaude                    # deixa rodando
+python -m miniclaude install-hooks      # liga os avisos do Claude Code (faz backup do settings.json)
+python -m miniclaude run --connect-account  # pergunta se pode usar seu login do Claude pro limite do plano
+python -m miniclaude run                # deixa rodando
 ```
 
-- Testar só o aparelho, sem o Claude: `python -m miniclaude.fake_sender`.
-- Remover os ganchos: `python -m miniclaude.install_hooks --uninstall`.
+- Testar só o aparelho, sem o Claude: `python -m miniclaude fake-sender`.
+- Remover os ganchos: `python -m miniclaude install-hooks --uninstall`.
 
 ## Botão
 

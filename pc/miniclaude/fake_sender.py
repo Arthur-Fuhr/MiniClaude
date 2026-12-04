@@ -14,10 +14,10 @@ from .protocol import alert_msg, now_msg, parse_device_line, time_msg, usage_msg
 from .serial_link import BAUD, find_port
 
 
-def main() -> int:
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     port = args.port or find_port()
     if not port:
         print("Nenhum ESP32 encontrado (CP210x/CH340). Use --port COMx.")
