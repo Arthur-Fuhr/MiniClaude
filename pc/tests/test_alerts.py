@@ -100,3 +100,34 @@ def test_stop_uses_session_title(tmp_path):
 def test_stop_without_title_uses_folder(tmp_path):
     p = _transcript(tmp_path)
     assert _json.loads(handle_hook_event(ev("Stop", transcript_path=str(p)))[0])["proj"] == "MiniClaude"
+
+
+# ---- revisão final da Fase 2 ----
+def test_user_prompt_submit_does_not_read_transcript(tmp_path, monkeypatch):
+    import builtins
+    p = _transcript(tmp_path, "X")
+    real_open = builtins.open
+    opened = []
+    monkeypatch.setattr(builtins, "open", lambda f, *a, **k: (opened.append(str(f)), real_open(f, *a, **k))[1])
+    handle_hook_event(ev("UserPromptSubmit", transcript_path=str(p)))
+    assert str(p) not in opened
+
+
+def test_title_cache_reads_only_new_bytes(tmp_path):
+    from miniclaude.alerts import TitleCache
+    p = _transcript(tmp_path, "Primeiro")
+    c = TitleCache()
+    assert c.get(str(p)) == "Primeiro"
+    # reescreve o começo (mesmo tamanho) com outro título: quem relê do início pegaria esse
+    data = p.read_bytes()
+    p.write_bytes(data.replace(b"Primeiro", b"Errado!!"))
+    with p.open("ab") as f:
+        f.write((_json.dumps({"type": "custom-title", "customTitle": "Novo"}) + "\n").encode())
+    assert c.get(str(p)) == "Novo"
+    p.write_bytes(p.read_bytes())  # sem nada novo: continua o último título visto
+    assert c.get(str(p)) == "Novo"
+
+
+def test_title_with_no_ascii_falls_back_to_folder(tmp_path):
+    p = _transcript(tmp_path, "🚀🚀")
+    assert _json.loads(handle_hook_event(ev("Stop", transcript_path=str(p)))[0])["proj"] == "MiniClaude"

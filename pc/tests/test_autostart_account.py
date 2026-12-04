@@ -65,3 +65,22 @@ def test_install_and_uninstall_actions(tmp_path, monkeypatch, key):
     assert setup_actions.uninstall() == 0
     assert "hooks" not in json.loads(settings.read_text(encoding="utf-8"))
     assert not autostart.is_enabled(key=key)
+
+
+def test_uninstall_with_broken_settings_still_removes_autostart(tmp_path, monkeypatch, key):
+    settings = tmp_path / "settings.json"
+    settings.write_text("{ quebrado", encoding="utf-8")
+    monkeypatch.setattr(install_hooks, "SETTINGS", settings)
+    monkeypatch.setattr(autostart, "RUN_KEY", key)
+    autostart.enable('"x"', key=key)
+    assert setup_actions.uninstall() == 1
+    assert not autostart.is_enabled(key=key)
+
+
+def test_install_with_broken_settings_still_enables_autostart(tmp_path, monkeypatch, key):
+    settings = tmp_path / "settings.json"
+    settings.write_text("{ quebrado", encoding="utf-8")
+    monkeypatch.setattr(install_hooks, "SETTINGS", settings)
+    monkeypatch.setattr(autostart, "RUN_KEY", key)
+    assert setup_actions.install() == 1
+    assert autostart.is_enabled(key=key)

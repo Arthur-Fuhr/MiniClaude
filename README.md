@@ -18,7 +18,7 @@ pio run -t upload
 
 ### Jeito fácil: instalador
 
-1. Gere o instalador: `powershell -ExecutionPolicy Bypass -File packaginguild.ps1` (precisa de `pip install -e "pc[build]"` e do Inno Setup 6).
+1. Gere o instalador: `powershell -ExecutionPolicy Bypass -File packaging\build.ps1` (precisa de `pip install -e "pc[build]"` e do Inno Setup 6).
 2. Abra `packaging\Output\MiniClaude-Setup.exe` **pelo Explorador de Arquivos** (não pelo terminal do app do Claude, que tem uma pasta AppData virtual). Não precisa de administrador.
 3. Ele instala em `%LOCALAPPDATA%\Programs\MiniClaude`, liga os ganchos do Claude Code, liga "Iniciar com o Windows" e abre o ícone na bandeja.
 4. Na primeira vez que o aparelho é plugado aparece a janela **Conectar à sua conta do Claude?**. Se ainda não houver login, ela abre `claude auth login`.

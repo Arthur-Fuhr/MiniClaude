@@ -15,25 +15,53 @@ def display_text(text: str) -> str:
     return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
 
 
-def session_title(transcript_path) -> str | None:
-    """Nome da sessão (o título do app), gravado no transcript como "custom-title"."""
-    if not isinstance(transcript_path, str) or not transcript_path:
-        return None
-    title = None
-    try:
-        with open(transcript_path, "rb") as f:
-            for raw in f:
+class TitleCache:
+    """Nome da sessão (o título do app), gravado no transcript como "custom-title".
+
+    Transcripts chegam a centenas de MB: guarda o offset por arquivo e lê só os
+    bytes novos a cada evento (igual ao TokenTally).
+    """
+
+    def __init__(self):
+        self._offsets: dict[str, int] = {}
+        self._titles: dict[str, str] = {}
+
+    def get(self, transcript_path) -> str | None:
+        if not isinstance(transcript_path, str) or not transcript_path:
+            return None
+        offset = self._offsets.get(transcript_path, 0)
+        try:
+            with open(transcript_path, "rb") as f:
+                f.seek(offset)
+                data = f.read()
+        except OSError:
+            return self._titles.get(transcript_path)
+        end = data.rfind(b"\n")
+        if end >= 0:
+            for raw in data[: end + 1].splitlines():
                 if b'"custom-title"' not in raw:
                     continue
                 try:
                     t = json.loads(raw).get("customTitle")
-                except ValueError:
+                except (ValueError, AttributeError):
                     continue
                 if isinstance(t, str) and t.strip():
-                    title = t.strip()
-    except OSError:
-        return None
-    return title
+                    self._titles[transcript_path] = t.strip()
+            self._offsets[transcript_path] = offset + end + 1
+        return self._titles.get(transcript_path)
+
+
+_titles = TitleCache()
+
+
+def session_title(transcript_path) -> str | None:
+    return _titles.get(transcript_path)
+
+
+def _name(event: dict) -> str:
+    """Nome pra tela: título da sessão sem acento; sem título (ou só emoji), a pasta."""
+    title = display_text(session_title(event.get("transcript_path")) or "").strip()
+    return title or display_text(_project(event.get("cwd")))
 
 
 def _project(cwd) -> str:
@@ -48,14 +76,13 @@ def handle_hook_event(event: dict) -> list[bytes]:
     if not isinstance(sid, str) or not sid:
         return []
     name = event.get("hook_event_name")
-    proj = display_text(session_title(event.get("transcript_path")) or _project(event.get("cwd")))
     if name == "UserPromptSubmit":
         return [clear_msg(sid), now_msg("working")]
     if name == "Stop":
-        return [alert_msg("done", proj, sid), now_msg("idle")]
+        return [alert_msg("done", _name(event), sid), now_msg("idle")]
     if name == "Notification":
         kind = event.get("notification_type")
         if kind is not None and kind not in WAITING_TYPES:
             return []  # idle_prompt (o Stop já avisou), auth_success, etc.
-        return [alert_msg("waiting", proj, sid), now_msg("waiting")]
+        return [alert_msg("waiting", _name(event), sid), now_msg("waiting")]
     return []

@@ -97,8 +97,15 @@ static void draw_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool mute
         g.setFont(u8g2_font_6x12_tf);
         if (more[0]) g.drawStr(128 - g.getStrWidth(more), 62, more);
     } else {
+        // nome da sessão (até 24 letras): fonte grande se couber, senão menor e cortado
+        char name[sizeof a->proj];
+        strncpy(name, a->proj, sizeof name - 1);
+        name[sizeof name - 1] = '\0';
         g.setFont(u8g2_font_7x14B_tf);
-        draw_centered(g, 38, a->proj);
+        if (g.getStrWidth(name) > 128) g.setFont(u8g2_font_6x12_tf);
+        size_t n = strlen(name);
+        while (n > 0 && g.getStrWidth(name) > 128) name[--n] = '\0';
+        draw_centered(g, 38, name);
         g.setFont(u8g2_font_6x12_tf);
         draw_centered(g, 58, "aperte o botao");
         if (more[0]) g.drawStr(0, 58, more);
