@@ -1,0 +1,101 @@
+#include "ui.h"
+
+#include <time.h>
+
+#include "config.h"
+#include "format.h"
+
+static const int BAR_W = 60;
+
+static void clock_text(const DeviceState& s, uint32_t now_ms, char* out, size_t n) {
+    if (s.epoch_at_ms == 0) {
+        snprintf(out, n, "--:--");
+        return;
+    }
+    time_t t = (time_t)(s.epoch_at_ms + (int64_t)((now_ms - s.epoch_set_ms) / 1000) + s.tz);
+    struct tm tmv;
+    gmtime_r(&t, &tmv);
+    snprintf(out, n, "%02d:%02d", tmv.tm_hour, tmv.tm_min);
+}
+
+static void draw_muted_icon(U8G2& g, int x) {
+    // alto-falante com um X
+    g.drawBox(x, 5, 3, 4);
+    g.drawTriangle(x + 3, 7, x + 7, 2, x + 7, 12);
+    g.drawLine(x + 9, 4, x + 13, 10);
+    g.drawLine(x + 9, 10, x + 13, 4);
+}
+
+static void draw_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const char* title) {
+    g.setFont(u8g2_font_6x12_tf);
+    g.drawStr(0, 11, title);
+    char clk[8];
+    clock_text(s, now_ms, clk, sizeof clk);
+    g.drawStr(128 - g.getStrWidth(clk), 11, clk);
+    int x = 128 - g.getStrWidth(clk) - 4;
+    if (now_ms - s.last_msg_ms > PC_TIMEOUT_MS || s.last_msg_ms == 0) {
+        x -= g.getStrWidth("PC?");
+        g.drawStr(x, 11, "PC?");
+        x -= 4;
+    }
+    if (muted) draw_muted_icon(g, x - 14);
+}
+
+static void draw_bar_line(U8G2& g, int dx, int y, const char* label, int16_t pct) {
+    g.drawStr(dx, y, label);
+    int bx = dx + 24;
+    g.drawFrame(bx, y - 8, BAR_W, 8);
+    if (pct > 0) {
+        int w = (pct > 100 ? 100 : pct) * (BAR_W - 2) / 100;
+        g.drawBox(bx + 1, y - 7, w, 6);
+    }
+    std::string p = format_pct(pct);
+    g.drawStr(128 - g.getStrWidth(p.c_str()) - (2 - dx), y, p.c_str());
+}
+
+static void draw_usage(U8G2& g, const DeviceState& s, int dx) {
+    g.setFont(u8g2_font_6x12_tf);
+    draw_bar_line(g, dx, 30, "5h", s.h5);
+    draw_bar_line(g, dx, 45, "Sem", s.wk);
+    char line[32];
+    snprintf(line, sizeof line, "Hoje %s  rst %s", format_tokens(s.tok).c_str(),
+             format_duration(s.rst).c_str());
+    g.drawStr(dx, 60, line);
+}
+
+static void draw_centered(U8G2& g, int y, const char* txt) {
+    g.drawStr((128 - g.getStrWidth(txt)) / 2, y, txt);
+}
+
+static void draw_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, bool inverted) {
+    const Alert* a = s.current();
+    if (inverted) {
+        g.setDrawColor(1);
+        g.drawBox(0, 0, 128, 64);
+        g.setDrawColor(0);
+    }
+    draw_status(g, s, now_ms, muted, a->kind == 'w' ? "ESPERANDO VOCE" : "PRONTO!");
+    g.setFont(u8g2_font_7x14B_tf);
+    draw_centered(g, 38, a->proj);
+    g.setFont(u8g2_font_6x12_tf);
+    draw_centered(g, 58, "aperte o botao");
+    if (s.qlen > 1) {
+        char more[6];
+        snprintf(more, sizeof more, "+%u", s.qlen - 1);
+        g.drawStr(0, 58, more);
+    }
+    g.setDrawColor(1);
+}
+
+void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, bool flash_inverted) {
+    g.clearBuffer();
+    g.setFontMode(1);
+    if (s.current()) {
+        draw_alert(g, s, now_ms, muted, flash_inverted);
+    } else {
+        int dx = (now_ms / 60000UL) % 3;  // anda 0..2 px por minuto, contra marcas na tela
+        draw_status(g, s, now_ms, muted, "USO");
+        draw_usage(g, s, dx);
+    }
+    g.sendBuffer();
+}
