@@ -4,16 +4,20 @@
 #   - ESP32 de pinos pra cima (placa virada, chips pra baixo), deitado no
 #     fundo, USB saindo por tras. Espaco por cima para os jumpers DuPont.
 #   - Tela acima do ESP32, na frente inclinada (ANG graus). Entra deslizando
-#     num trilho por baixo e bate num batente em cima; o ESP32 segura embaixo.
+#     num trilho por baixo e bate num batente em cima; embaixo ela fica
+#     apoiada no suporte do LED, que sobe junto com a base.
+#   - LED na frente, embaixo da tela, com a cabecinha 1,5 mm pra fora. Fica
+#     num suporte da base e passa por uma fenda da frente aberta embaixo.
 #   - Botao na lateral direita, bem perto da tela: entra num bolso por
-#     dentro e trava com clique; o pino sai pela parede e leva a capinha.
-#   - LED no teto, atras de uma parede fina. Buzzer solto nos fios, o som
-#     sai pelas fendas da lateral esquerda.
+#     dentro e trava com clique; o pino preto sai pela parede e leva uma
+#     capinha redonda impressa.
+#   - Buzzer solto nos fios, o som sai pelas fendas da lateral esquerda.
 #
 # Pecas impressas:
 #   Capa  - a caixa (frente, laterais, fundo e teto), aberta embaixo.
-#   Base  - o piso com os apoios do ESP32. Fecha a capa com um clique.
-#   Tecla - capinha do botao, encaixa por pressao no pino da tecla 12x12.
+#   Base  - o piso com os apoios do ESP32 e o suporte do LED. Fecha a capa
+#           com um clique.
+#   Tecla - capinha redonda do botao, encaixa por pressao no pino preto.
 #
 # Eixos: X = largura (direita = +X), Y = profundidade (frente em Y=0,
 # fundo em +Y), Z = altura. Para ajustar uma medida, mude as constantes e
@@ -33,15 +37,17 @@ ESP_EMB = 3.4                                  # o que fica embaixo da placa vir
 HDR_H, PIN_H, DUP_H = 2.5, 8.5, 14.0           # plastico da barra, pino, conector DuPont
 OLED_W, OLED_H = 25.0, 27.0                    # placa da tela (medido)
 OLED_PCB, OLED_GLASS = 1.2, 1.7
-OLED_FURO = 2.0                                # centro dos furos a 2 mm das bordas
 WIN_W, WIN_H, WIN_DV = 23.0, 13.0, 2.5         # janela da tela e deslocamento p/ cima
 SW = 12.0                                      # tecla tatil 12x12
-SW_TOT = 7.3                                   # altura total (corpo + pino)
-SW_BODY = 4.0                                  # altura so do corpo
-STEM_D = 7.0                                   # diametro do pino redondo da tecla
-CAP_D = 10.0                                   # diametro da capinha da tecla
+SW_BODY = 3.8                                  # altura do corpo quadrado (medido)
+STEM_D = 3.4                                   # grossura do pino preto (medido)
+STEM_H = 3.7                                   # quanto o pino sobe acima do corpo (medido)
+CAP_D = 8.0                                    # capinha redonda impressa, por cima do pino
+CAP_REB = 1.2                                  # rebaixo redondo na parede em volta da capinha
 BUZ_D, BUZ_H = 12.0, 8.5
-LED_D, LED_FL_D, LED_TOT = 5.0, 5.8, 8.6       # LED 5 mm: corpo, aba, altura total
+LED_D, LED_FL_D = 4.8, 5.6                     # LED: corpo (medido) e aba de baixo
+LED_TOT, LED_FL_H = 8.8, 1.0                   # altura total (medido) e da aba
+LED_OUT = 1.5                                  # quanto a cabecinha fica pra fora
 
 # ---------------- caixa ----------------
 ANG = 12.0                 # inclinacao da frente (graus)
@@ -49,7 +55,6 @@ T = 2.0                    # parede
 LID = 2.0                  # espessura do piso (base)
 CLR = 0.3                  # folga base <-> capa
 R_EDGE = 3.5               # arredondamento das quinas
-WIN_LED_T = 0.6            # parede fina por cima do LED
 IW = 34.0                  # largura interna (ESP32 + jumpers + botao)
 
 A = math.radians(ANG)
@@ -62,7 +67,26 @@ ESP_X = -XR_IN + ESP_W / 2 + 0.25
 ESP_PB = LID + 5.0                              # face de baixo da placa
 esp_top = ESP_PB + ESP_PCB
 usb_z = ESP_PB - 1.4
-ESP_Y0 = T / cA + esp_top * tA + 0.4            # ponta da antena logo atras da frente
+
+# tela no painel da frente: u = X, s = subindo pela face inclinada,
+# z local = para fora (face de fora em 0, de dentro em -T)
+ZG = -T                                         # vidro encostado por dentro
+ZP0 = ZG - OLED_GLASS                           # frente da placa
+ZP1 = ZP0 - OLED_PCB                            # costas da placa
+S0 = (esp_top + 0.4 - ZP1 * sA) / cA            # borda de baixo da tela
+S1 = S0 + OLED_H
+SC = (S0 + S1) / 2
+OLED_TOPO = 7.0                                 # espaco acima da tela p/ os pinos e fios dela
+
+# LED na frente, embaixo da tela, com a cabecinha LED_OUT pra fora.
+# O suporte dele sai do piso e tambem e o apoio de baixo da tela.
+S_LED = S0 - 0.3 - (LED_D / 2 + 0.1) - 1.2      # centro do LED (subindo pela frente)
+ZL_TOP = LED_OUT                                # ponta do LED (z local)
+ZL_FL1 = LED_OUT - LED_TOT + LED_FL_H           # face de cima da aba
+ZL_BOT = LED_OUT - LED_TOT                      # fim do LED (saem as perninhas)
+y_led_fim = (S_LED + LED_FL_D / 2) * sA - ZL_BOT * cA
+
+ESP_Y0 = y_led_fim + 3.0                        # 3 mm pra dobrar as perninhas do LED
 ESP_Y1 = ESP_Y0 + ESP_L
 USB_OUT = 0.5
 Y_IN_B = ESP_Y1 + USB_OUT + 0.2
@@ -71,28 +95,16 @@ ROW = ESP_W / 2 - 1.55                          # fileiras de pinos (a partir do
 PIN_Y0, PIN_Y1 = ESP_Y0 + 7.0, ESP_Y0 + 45.0
 dup_top = esp_top + HDR_H + DUP_H
 
-# tela no painel da frente: u = X, s = subindo pela face inclinada,
-# z local = para fora (face de fora em 0, de dentro em -T)
-ZG = -T                                         # vidro encostado por dentro
-ZP0 = ZG - OLED_GLASS                           # frente da placa
-ZP1 = ZP0 - OLED_PCB                            # costas da placa
-S0 = (esp_top + 0.4 - ZP1 * sA) / cA            # borda de baixo da tela: logo acima do ESP32
-S1 = S0 + OLED_H
-SC = (S0 + S1) / 2
-OLED_TOPO = 7.0                                 # espaco acima da tela p/ os pinos e fios dela
 Z_IN_TOP = S1 * cA + ZG * sA + OLED_TOPO        # face de dentro do teto
 H = Z_IN_TOP + T
 
 # botao na lateral direita, na altura do meio da tela, logo atras dela
 BTN_Z = SC * cA + ZG * sA
-y_tela_atras = SC * sA - (ZP1 - 0.6) * cA      # costas da moldura da tela
+y_tela_atras = SC * sA - (ZP1 - 0.6) * cA      # costas do trilho da tela
 bh = SW / 2 + 0.2
 BTN_Y = y_tela_atras + 1.2 + bh + 0.6
 X_SW0 = XR_IN - SW_BODY                         # costas do corpo da tecla
 
-LED_X, LED_Y = ESP_X + 4.0, D - 16.0
-z_led_top = H - WIN_LED_T
-z_led_bot = z_led_top - LED_TOT
 BUZ_X, BUZ_Y, BUZ_Z = ESP_X, ESP_Y0 + 33.0, dup_top + 1.0   # so referencia: fica solto
 
 
@@ -228,8 +240,6 @@ for su in (-1, 1):
                            min(su * (OLED_W / 2 - 1.2), su * (ou + 0.1)), max(su * (OLED_W / 2 - 1.2), su * (ou + 0.1)))))
 # --- botao: bolso com moldura e travinhas de clique em cima e embaixo
 ca.append(box(X_SW0, XR_IN + 0.1, BTN_Y - bh - 1.2, BTN_Y + bh + 1.2, BTN_Z - bh - 1.2, BTN_Z + bh + 1.2))
-# --- LED: colar pendurado no teto (a aba do LED apoia embaixo dele)
-ca.append(cyl(LED_X, LED_Y, z_led_bot + 1.1, Z_IN_TOP + 0.1, LED_FL_D / 2 + 1.1))
 capa = union(ca, "capa+")
 capa = inter(capa, outer, "capa x fora")
 
@@ -238,9 +248,12 @@ cc = []
 cc.append(lbox(-WIN_W / 2, WIN_W / 2, SC + WIN_DV - WIN_H / 2, SC + WIN_DV + WIN_H / 2, ZG - 0.5, 1))
 cc.append(lbox(-WIN_W / 2 - 2.0, WIN_W / 2 + 2.0, SC + WIN_DV - WIN_H / 2 - 2.0, SC + WIN_DV + WIN_H / 2 + 2.0, -0.6, 1))
 cc.append(box(X_SW0 - 1, XR_IN + 0.05, BTN_Y - bh, BTN_Y + bh, BTN_Z - bh, BTN_Z + bh))       # bolso da tecla
-cc.append(cyl_x(BTN_Y, BTN_Z, XR_IN - 0.5, XR + 1, CAP_D / 2 + 0.3))                         # furo da capinha
+cc.append(cyl_x(BTN_Y, BTN_Z, XR_IN - 0.5, XR + 1, STEM_D / 2 + 0.3))                        # furo do pino
+cc.append(cyl_x(BTN_Y, BTN_Z, XR - CAP_REB, XR + 1, CAP_D / 2 + 0.5))                        # rebaixo da capinha
 cc.append(box(ESP_X - 6, ESP_X + 6, Y_IN_B - 1, D + 1, usb_z - 4, usb_z + 4))                 # USB
-cc.append(cyl(LED_X, LED_Y, z_led_bot, z_led_top, LED_D / 2 + 0.15))                         # bolso do LED
+# fenda do LED na frente, aberta embaixo: o LED desce junto com a base
+cc.append(lbox(-LED_D / 2 - 0.2, LED_D / 2 + 0.2, -2, S_LED, ZG - 0.1, 1))
+cc.append(lcyl(0, S_LED, ZG - 0.1, 1, LED_D / 2 + 0.2))
 for k in range(4):   # fendas do som (lateral esquerda)
     z0 = 15.0 + k * 3.0
     cc.append(box(-XR - 1, -XR_IN + 0.5, D - 30, D - 12, z0, z0 + 1.4))
@@ -262,16 +275,21 @@ for (y0, y1) in ((ESP_Y0, ESP_Y0 + 6.0), (ESP_Y1 - 5.5, ESP_Y1)):
     bf.append(box(ex1 + 0.2, ex1 + 1.4, y0, y1, LID - 0.1, esp_top))   # guia do lado direito
 base = union(bf, "base")
 base = inter(base, cavity(CLR), "base x cavidade")
-base = diff(base, [below], "base")
+# suporte do LED: sai do piso, segura o LED e apoia a tela por baixo
+hold = lbox(-5.0, 5.0, -3, S0 - 0.3, ZG - 0.3, ZL_FL1)
+tab = lbox(-LED_D / 2 - 0.05, LED_D / 2 + 0.05, -3, S_LED, ZG - 0.35, 0)   # tampa a fenda embaixo do LED
+base = union([base, hold, tab], "base+LED")
+base = diff(base, [below, lcyl(0, S_LED, ZL_FL1 - 0.5, 1, LED_D / 2 + 0.1),
+                   lcyl(0, S_LED, ZL_BOT - 1.0, ZL_FL1 - 0.02, LED_FL_D / 2 + 0.3)], "base")   # + rebaixo da aba
 bumps = [base]
 for sx in (-1, 1):   # calombos do clique
     bumps.append(cyl_y(sx * (XR_IN - CLR - 0.1), LID / 2, D / 2 - 10, D / 2 + 10, 0.6))
 base = union(bumps, "calombos")
 
 # ================= TECLA =================
-x_cap0 = XR_IN + 0.5
-x_stem1 = XR_IN + (SW_TOT - SW_BODY)
-tecla = cyl_x(BTN_Y, BTN_Z, x_cap0, XR + 2.5, CAP_D / 2)
+x_cap0 = XR - CAP_REB + 0.4                    # 0,4 de folga no fundo do rebaixo
+x_stem1 = XR_IN + STEM_H                        # ponta do pino preto
+tecla = cyl_x(BTN_Y, BTN_Z, x_cap0, x_stem1 + 1.0, CAP_D / 2)
 tecla = diff(tecla, [cyl_x(BTN_Y, BTN_Z, x_cap0 - 0.1, x_stem1, STEM_D / 2 + 0.05)], "tecla")
 
 # ================= REFERENCIA =================
@@ -299,8 +317,8 @@ ref["Botao"] = [
     cyl_x(BTN_Y, BTN_Z, XR_IN, x_stem1, STEM_D / 2),
 ]
 ref["Buzzer"] = [cyl(BUZ_X, BUZ_Y, BUZ_Z, BUZ_Z + BUZ_H, BUZ_D / 2)]
-ref["LED"] = [cyl(LED_X, LED_Y, z_led_bot, z_led_bot + 1.0, LED_FL_D / 2),
-              cyl(LED_X, LED_Y, z_led_bot + 1.0, z_led_top, LED_D / 2)]
+ref["LED"] = [lcyl(0, S_LED, ZL_BOT, ZL_FL1, LED_FL_D / 2),
+              lcyl(0, S_LED, ZL_FL1, ZL_TOP, LED_D / 2)]
 ref["Cabo_USB"] = [box(ESP_X - 5.25, ESP_X + 5.25, D - 1.5, D + 18, usb_z - 3.75, usb_z + 3.75)]
 
 
@@ -336,7 +354,7 @@ layer("Referencia", (60, 60, 60))
 cores = {"ESP32": (40, 40, 40), "Jumpers": (150, 60, 160), "Tela": (240, 200, 40), "Botao": (200, 60, 60),
          "Buzzer": (30, 30, 30), "LED": (240, 240, 240), "Cabo_USB": (120, 120, 120)}
 out = {"tamanho": [round(W, 1), round(D, 1), round(H, 1)],
-       "tela_z": [round(S0 * cA, 1), round(S1 * cA, 1)], "botao": [round(BTN_Y, 1), round(BTN_Z, 1)],
+       "tela_z": [round(S0 * cA, 1), round(S1 * cA, 1)], "led_z": round(S_LED * cA, 1), "botao": [round(BTN_Y, 1), round(BTN_Z, 1)],
        "espaco_jumpers": round(Z_IN_TOP - dup_top, 1)}
 for nm, b, li in (("Capa", capa, li_c), ("Base", base, li_b), ("Tecla", tecla, li_k)):
     out[nm] = (str(add(b, li, nm)), b.IsSolid, round(b.GetVolume(), 1))

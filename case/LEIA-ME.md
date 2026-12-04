@@ -2,7 +2,7 @@
 
 ![Caixa](preview.png)
 
-Tamanho: 38 × 59 × 45 mm. Modelo em `miniclaude-caixa.3dm` (Rhino 8), gerado por
+Tamanho: 38 × 66,5 × 45 mm. Modelo em `miniclaude-caixa.3dm` (Rhino 8), gerado por
 `gerar_caixa.py`. Os STL saem de `exportar_stl.py` e ficam em `stl/`.
 
 ## Peças
@@ -10,8 +10,8 @@ Tamanho: 38 × 59 × 45 mm. Modelo em `miniclaude-caixa.3dm` (Rhino 8), gerado p
 | Arquivo | O que é | Como vai na mesa |
 |---|---|---|
 | `stl/miniclaude-capa.stl` | A caixa (aberta embaixo) | De cabeça pra baixo, com o teto na mesa (já vem assim) |
-| `stl/miniclaude-base.stl` | O piso com os apoios do ESP32 | Deitada (já vem assim) |
-| `stl/miniclaude-tecla.stl` | Capinha do botão | Com o topo na mesa (já vem assim) |
+| `stl/miniclaude-base.stl` | O piso com os apoios do ESP32 e o suporte do LED | Deitada (já vem assim) |
+| `stl/miniclaude-tecla.stl` | Capinha redonda do botão (vai por cima do pino preto) | Com o topo na mesa (já vem assim) |
 
 Nenhuma peça precisa de suporte.
 
@@ -27,12 +27,13 @@ Nenhuma peça precisa de suporte.
 ## Montagem
 
 1. **Tela:** com a caixa de cabeça pra baixo, encaixe a placa nos dois trilhos da frente, com o vidro pra frente e os pinos pra cima. Deslize até bater no batente de cima.
-2. **Botão:** empurre no bolso da lateral direita, com o pino pra fora, até as travinhas estalarem. Depois encaixe a capinha por fora.
-3. **LED:** empurre no tubinho do teto até a aba encostar.
+2. **Botão:** empurre no bolso da lateral direita, com o pino preto pra fora, até as travinhas estalarem. Depois encaixe a capinha redonda no pino, por fora.
+3. **LED:** empurre pelo furo do suporte da base, de trás pra frente, até a aba encostar. A cabecinha fica 1,5 mm pra fora.
 4. **ESP32:** de pinos pra cima, nos 4 apoios do piso, com o USB pra trás. Ligue os fios. O buzzer fica solto.
-5. **Fechar:** desça a caixa sobre o piso até estalar nas laterais. O ESP32 segura a tela por baixo.
+5. **Fechar:** desça a caixa sobre a base até estalar nas laterais. O LED passa pela fenda da frente, e a pecinha da base fecha a fenda embaixo dele. O suporte do LED fica logo embaixo da tela e não deixa ela cair.
 
-## Medidas ainda não conferidas na peça real
+## Medidas usadas
 
-- Altura total do botão (usei 7,3 mm), altura do corpo (4 mm) e grossura do pino (7 mm).
-- Posição da parte acesa da tela (usei a janela 2,5 mm acima do centro).
+- **Botão:** corpo de 12 × 12 com 3,8 de altura, pino de 3,4 de grossura subindo 3,7 (medidos).
+- **LED:** corpo de 4,8 de grossura, 8,8 de altura total (medidos). Aba de 5,6 (não medida).
+- **Tela:** a parte acesa ficou na janela 2,5 mm acima do centro (não medida).
