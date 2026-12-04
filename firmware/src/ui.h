@@ -5,18 +5,26 @@
 #include "game.h"
 #include "settings.h"
 
+// Pedaços de tela usados pelo menu de apps e pelos apps (quem monta o quadro é o main).
 // Faixa amarela (y 0..15) = barra de status; azul (y 16..63) = conteúdo.
-// Telas do ciclo do clique (alertas aparecem por cima de qualquer uma).
-enum Screen : uint8_t { SCREEN_USO = 0, SCREEN_SESSOES, SCREEN_AGORA, SCREEN_RITMO, SCREEN_CONFIG, SCREEN_COUNT };
 
-// Quadro da tela atual. Prioridade: sem conexão com o PC > alerta > tela do ciclo.
-// slide_start_ms = quando a tela mudou (ela entra deslizando da direita).
-// asleep = descanso (bonequinho grande dormindo), abaixo de "sem conexão" e de alerta.
-// Menu de configurações aberto (ou o joguinho, game != nullptr) fica por cima de tudo:
-// o botão está mexendo nele. best = recorde do jogo.
-void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t screen,
-             uint32_t slide_start_ms, bool asleep, const Settings& cfg, const SettingsMenu& menu,
-             const Game* game, uint32_t best);
+// Telas do app Claude (o clique passa de uma pra outra).
+enum ClaudeScreen : uint8_t { SCREEN_USO = 0, SCREEN_SESSOES, SCREEN_AGORA, SCREEN_RITMO, SCREEN_COUNT };
+
+// Barra de cima: título à esquerda (anda pro lado se não cabe), "PC?", mudo e a hora.
+// left_reserved = px da esquerda que o título não usa (ex.: bolinhas do menu de apps).
+void ui_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const char* title,
+               int left_reserved = 0);
+// Uma tela do app Claude (título + conteúdo), deslocada dx px pra direita.
+void ui_claude_screen(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t screen,
+                      int dx);
+void ui_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted);  // alerta da frente
+void ui_asleep(U8G2& g, uint32_t now_ms);        // descanso: bonequinho grande dormindo
+void ui_disconnected(U8G2& g, uint32_t now_ms);  // PC não responde
+// Menu de configurações aberto (lista ou opção sendo mudada), com a barra de cima.
+void ui_settings(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const Settings& cfg,
+                 const SettingsMenu& menu);
+void ui_game(U8G2& g, const Game& game, uint32_t best, uint32_t now_ms);  // joguinho do pulo
 
 // Animação de entrada ao ligar (BOOT_MS de duração): bonequinho cai e quica,
 // "MiniClaude" é digitado e uma barrinha enche. t_ms = tempo desde que ligou.

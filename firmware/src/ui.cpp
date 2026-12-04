@@ -30,7 +30,8 @@ static void draw_muted_icon(U8G2& g, int x) {
     g.drawLine(x + 9, 10, x + 13, 4);
 }
 
-static void draw_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const char* title) {
+void ui_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const char* title,
+               int left_reserved) {
     g.setFont(u8g2_font_6x12_tf);
     char clk[8];
     clock_text(s, now_ms, clk, sizeof clk);
@@ -47,12 +48,12 @@ static void draw_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool mut
         x -= 2;
     }
     // título antes dos ícones e da hora; se não cabe, anda pro lado (letreiro) pra ler inteiro
-    int avail = x - 2;
-    if (avail <= 0) return;
+    int avail = x - 2 - left_reserved;
+    if (avail <= 0 || !title[0]) return;
     int w = g.getStrWidth(title);
     int off = marquee_offset(now_ms, w, avail);
-    g.setClipWindow(0, 0, avail, 16);
-    g.drawStr(-off, 11, title);
+    g.setClipWindow(left_reserved, 0, left_reserved + avail, 16);
+    g.drawStr(left_reserved - off, 11, title);
     g.setMaxClipWindow();
 }
 
@@ -109,7 +110,7 @@ static void draw_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool mute
         g.setDrawColor(0);
     }
     // "pronto": o nome do projeto vai na barra de cima e o PRONTO! fica grande embaixo
-    draw_status(g, s, now_ms, muted, a->kind == 'w' ? "ESPERANDO VOCE" : a->proj);
+    ui_status(g, s, now_ms, muted, a->kind == 'w' ? "ESPERANDO VOCE" : a->proj);
     char more[6] = "";
     if (s.qlen > 1) snprintf(more, sizeof more, "+%u", s.qlen - 1);
     if (a->kind == 'd') {
@@ -203,27 +204,6 @@ static void draw_ritmo(U8G2& g, const DeviceState& s, int dx, uint32_t now_ms) {
         g.drawStr(dx + 1, 44, s.pace[1]);
     }
     g.drawStr(dx, 59, s.pace[2]);
-}
-
-// Engrenagem girando devagar (tela CONFIG): aro, furo e 8 dentes.
-static void draw_gear(U8G2& g, int cx, int cy, uint32_t now_ms) {
-    float a0 = (float)(now_ms % 8000) / 8000.0f * 2.0f * (float)M_PI;  // 1 volta a cada 8 s
-    g.drawDisc(cx, cy, 7);
-    for (int i = 0; i < 8; i++) {
-        float a = a0 + i * (float)M_PI / 4.0f;
-        g.drawDisc(cx + (int)lroundf(8.5f * cosf(a)), cy + (int)lroundf(8.5f * sinf(a)), 2);
-    }
-    g.setDrawColor(0);
-    g.drawDisc(cx, cy, 3);
-    g.setDrawColor(1);
-}
-
-// Tela CONFIG no ciclo (menu fechado): resumo das opções e como abrir.
-static void draw_config(U8G2& g, int dx, uint32_t now_ms) {
-    g.setFont(u8g2_font_6x12_tf);
-    g.drawStr(dx, 38, "Segure o botao");
-    g.drawStr(dx, 52, "para abrir");
-    draw_gear(g, dx + 110, 40, now_ms);
 }
 
 // Menu aberto: 3 linhas por vez; o cursor (faixa invertida) desliza até a linha escolhida.
@@ -389,48 +369,42 @@ void ui_boot(U8G2& g, uint32_t t_ms) {
     g.sendBuffer();
 }
 
-void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t screen,
-             uint32_t slide_start_ms, bool asleep, const Settings& cfg, const SettingsMenu& menu,
-             const Game* game, uint32_t best) {
-    g.clearBuffer();
-    g.setFontMode(1);
-    muted = muted || !cfg.sound_on();  // alto-falante com X também quando o volume está desligado
-    if (game) {
-        draw_game(g, *game, best, now_ms);
-    } else if (menu.is_open()) {
-        draw_status(g, s, now_ms, muted,
-                    menu.page() == SettingsMenu::Page::Extras ? "EXTRAS" : "CONFIGURACOES");
-        draw_menu(g, cfg, menu, s, now_ms);
-    } else if (!pc_connected(s, now_ms)) {
-        draw_disconnected(g, now_ms);
-    } else if (s.current()) {
-        draw_alert(g, s, now_ms, muted, false);
-    } else if (asleep) {
-        draw_asleep(g, now_ms);
-    } else {
-        int dx = (now_ms / 60000UL) % 3;  // anda 0..2 px por minuto, contra marcas na tela
-        dx += slide_offset(now_ms, slide_start_ms, 150);  // tela nova entra deslizando
-        switch (screen) {
-            case SCREEN_SESSOES:
-                draw_status(g, s, now_ms, muted, "SESSOES");
-                draw_sessions(g, s, dx, now_ms);
-                break;
-            case SCREEN_AGORA:
-                draw_status(g, s, now_ms, muted, "AGORA");
-                draw_agora(g, s, dx, now_ms);
-                break;
-            case SCREEN_RITMO:
-                draw_status(g, s, now_ms, muted, "RITMO");
-                draw_ritmo(g, s, dx, now_ms);
-                break;
-            case SCREEN_CONFIG:
-                draw_status(g, s, now_ms, muted, "CONFIGURACOES");
-                draw_config(g, dx, now_ms);
-                break;
-            default:
-                draw_status(g, s, now_ms, muted, "USO");
-                draw_usage(g, s, dx);
-        }
+void ui_claude_screen(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t screen,
+                      int dx) {
+    switch (screen) {
+        case SCREEN_SESSOES:
+            ui_status(g, s, now_ms, muted, "SESSOES");
+            draw_sessions(g, s, dx, now_ms);
+            break;
+        case SCREEN_AGORA:
+            ui_status(g, s, now_ms, muted, "AGORA");
+            draw_agora(g, s, dx, now_ms);
+            break;
+        case SCREEN_RITMO:
+            ui_status(g, s, now_ms, muted, "RITMO");
+            draw_ritmo(g, s, dx, now_ms);
+            break;
+        default:
+            ui_status(g, s, now_ms, muted, "USO");
+            draw_usage(g, s, dx);
     }
-    g.sendBuffer();
+}
+
+void ui_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted) {
+    draw_alert(g, s, now_ms, muted, false);
+}
+
+void ui_asleep(U8G2& g, uint32_t now_ms) { draw_asleep(g, now_ms); }
+
+void ui_disconnected(U8G2& g, uint32_t now_ms) { draw_disconnected(g, now_ms); }
+
+void ui_settings(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const Settings& cfg,
+                 const SettingsMenu& menu) {
+    ui_status(g, s, now_ms, muted,
+              menu.page() == SettingsMenu::Page::Extras ? "EXTRAS" : "CONFIGURACOES");
+    draw_menu(g, cfg, menu, s, now_ms);
+}
+
+void ui_game(U8G2& g, const Game& game, uint32_t best, uint32_t now_ms) {
+    draw_game(g, game, best, now_ms);
 }

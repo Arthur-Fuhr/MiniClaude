@@ -39,15 +39,30 @@ python -m miniclaude run                # deixa rodando
 
 ## Botão
 
-- **Clique**: confirma o alerta (ou troca de tela), com um bipe curto. É o único som do aparelho.
-- **Segurar 1,5 s**: silencia o bipe do clique por 1 hora.
+Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **segurar 1,5 s** = escolher. Quando não tem nada pra escolher, **segurar volta** pro menu de apps. Todo aperto dá um bipe curto (o único som do aparelho).
 
-### Configurações (última tela do ciclo, "CONFIGURACOES")
+### Menu de apps (tela inicial)
 
-- **Segurar** na tela CONFIGURACOES: abre o menu.
+- Um app por vez, com ícone e nome. As bolinhas na faixa de cima mostram em qual app você está.
+- **Clique**: passa pro próximo app. **Segurar**: abre o app.
+- Apps: **Claude** e **Configuracoes**.
+
+### App Claude
+
+- Telas USO → SESSOES → AGORA → RITMO. **Clique** troca de tela; **segurar** volta pro menu.
+- Sem o programa do PC respondendo, mostra "SEM CONEXAO" e como resolver.
+
+### Alertas por cima de qualquer app
+
+- **Clique**: confirma o alerta (tira da frente).
+- **Segurar**: silencia o aparelho por 1 hora (segurar de novo num alerta volta o som).
+
+### Configurações (app "Configuracoes")
+
+- Abrir o app já mostra a lista de opções.
 - No menu, **clique** desce pra próxima opção; **segurar** entra na opção.
 - Dentro da opção, **clique** muda o valor; **segurar** confirma (fica salvo mesmo desligando) e volta pra lista.
-- **Voltar** (último item) + segurar: sai do menu. Sem mexer por 1 minuto, ele fecha sozinho sem salvar.
+- **Voltar** (último item) + segurar: volta pro menu de apps. Sem mexer por 1 minuto, ele fecha sozinho sem salvar.
 - Opções:
   - **Volume** (Ligado/Desligado): desligado, o aparelho não faz som nenhum.
   - **Brilho** (Baixo/Medio/Alto) da tela.

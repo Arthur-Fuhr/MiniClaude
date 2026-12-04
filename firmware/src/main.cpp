@@ -3,6 +3,7 @@
 #include <Wire.h>
 
 #include "anim.h"
+#include "apps.h"
 #include "button.h"
 #include "config.h"
 #include "device_state.h"
@@ -22,19 +23,13 @@ static bool line_overflow = false;
 static bool muted = false;
 static uint32_t muted_at = 0;
 static uint32_t last_draw = 0;
-static uint8_t screen = SCREEN_USO;
-static uint32_t slide_start = 0;  // quando a tela mudou (animação de deslizar)
 static uint32_t boot_start = 0;   // animação de entrada roda até boot_start + BOOT_MS
 static Idle idle;                 // descanso: bonequinho grande dormindo
 static bool asleep = false;
 static Settings cfg;              // Configurações (salvas na memória que não apaga)
-static SettingsMenu menu;
-static Game game;                 // joguinho do pulo (Configurações → Extras)
-static bool playing = false;
-static uint32_t game_last = 0;
-static uint32_t best = 0;         // recorde (salvo na NVS)
 static DoneTimeout done_timeout;  // "Pronto some" sozinho
 static uint8_t renew_seen = 0;    // último "renew" do PC que já bipou
+static AppLauncher launcher(APP_COUNT);  // menu de apps (tela inicial)
 
 // Aplica as configurações no hardware (som, luz, brilho).
 static void apply_settings() {
@@ -42,6 +37,8 @@ static void apply_settings() {
     feedback_set_led(cfg.led_on());
     oled.setContrast(cfg.contrast());
 }
+
+static AppContext ctx{state, cfg, false, apply_settings};
 
 static void read_serial(uint32_t now) {
     while (Serial.available()) {
@@ -65,7 +62,6 @@ void setup() {
     pinMode(PIN_BUTTON, INPUT_PULLUP);
     feedback_begin();
     settings_load(cfg);
-    best = settings_load_best();
     oled.begin();
     apply_settings();
     Serial.println("{\"t\":\"hello\",\"fw\":\"" FW_VERSION "\"}");
@@ -78,90 +74,46 @@ void loop() {
     bool booting = now - boot_start < BOOT_MS;
     if (booting) idle.touch(now);
 
+    const App& app = *APPS[launcher.current()];
+    bool open = launcher.is_open();
+    bool busy = open && app.busy && app.busy();  // menu de config / jogo: o botão é só dele
+    ctx.muted = muted || !cfg.sound_on();  // alto-falante com X também com o volume desligado
+
     ButtonEvent ev = button.update(now, digitalRead(PIN_BUTTON) == LOW);
-    menu.set_accounts(state.nacct, state.acct_active);
-    if (playing && ev != ButtonEvent::None) {
-        // Jogando: clique pula (ou recomeça), segurar volta pro menu Extras.
+    if (ev != ButtonEvent::None) {
         idle.touch(now);
-        if (ev == ButtonEvent::Short) {
-            game.press();
-            feedback_click(now);
-        } else {
-            playing = false;
-            menu.touch(now);
-            feedback_click(now);
-        }
-        ev = ButtonEvent::None;
-    }
-    if (menu.is_open() && ev != ButtonEvent::None) {
-        // Menu de configurações aberto: o botão só mexe nele.
-        // O bipe do clique já usa o volume novo: desligou, confirma em silêncio.
-        idle.touch(now);
-        SettingsMenu::Action a = ev == ButtonEvent::Short ? menu.click(now) : menu.hold(cfg, now);
-        if (a == SettingsMenu::Action::Saved) {
-            settings_save(cfg);
-            apply_settings();
-        } else if (a == SettingsMenu::Action::Account) {
-            // pede ao PC pra trocar (igual ao "Trocar conta" da bandeja); só id, nunca token
-            const DeviceState::Account& x = state.acct[menu.draft()];
-            Serial.printf("{\"t\":\"use_acct\",\"id\":\"%s\"}\n", x.id);
-            state.acct_active = (int8_t)menu.draft();  // mostra já; o PC confirma em seguida
-        } else if (a == SettingsMenu::Action::Game) {
-            playing = true;
-            game.reset(esp_random());
-            game_last = now;
-        } else if (a == SettingsMenu::Action::Exit) {
-            slide_start = now;  // tela CONFIG volta deslizando
-        }
-        feedback_click(now);
-        ev = ButtonEvent::None;
-    }
-    switch (ev) {
-        case ButtonEvent::Short:
-            feedback_click(now);
-            idle.touch(now);
-            if (asleep) {
-                // primeiro clique só acorda, sem trocar de tela
-            } else if (alert_visible(state, now, booting)) {
+        if (booting) {
+            // entrando: o botão ainda não faz nada
+        } else if (busy) {
+            if (app.button(ctx, ev, now) == AppResult::Exit) launcher.close(now);
+        } else if (asleep) {
+            // primeiro aperto só acorda
+        } else if (alert_visible(state, now, booting)) {
+            // alerta na frente: clique = "vi" (tira); segurar = silencia por 1 hora (ou volta o som)
+            if (ev == ButtonEvent::Short) {
                 state.ack();
                 Serial.println("{\"t\":\"ack\"}");
-            } else if (!booting && pc_connected(state, now)) {
-                screen = (screen + 1) % SCREEN_COUNT;  // Uso → Sessões → Agora → Ritmo → Config
-                slide_start = now;
+            } else {
+                muted = !muted;
+                muted_at = now;
             }
-            break;
-        case ButtonEvent::Long:
-            feedback_click(now);
-            idle.touch(now);
-            if (screen == SCREEN_CONFIG && !booting && !asleep && pc_connected(state, now) &&
-                !alert_visible(state, now, booting)) {
-                menu.open(now);  // segurar na tela CONFIG abre o menu
-                slide_start = now;
-                break;
-            }
-            muted = !muted;
-            muted_at = now;
-            break;
-        default:
-            break;
+        } else if (open) {
+            if (app.button(ctx, ev, now) == AppResult::Exit) launcher.close(now);
+        } else if (ev == ButtonEvent::Short) {
+            launcher.click(now);  // próximo app
+        } else {
+            launcher.hold(now);   // abre o app da frente
+            APPS[launcher.current()]->open(ctx, now);
+        }
+        feedback_click(now);  // depois: o bipe já usa o volume novo (desligou, confirma em silêncio)
     }
     if (muted && now - muted_at > MUTE_MS) muted = false;
-    if (playing) {
-        bool was_over = game.state() == Game::State::Over;
-        game.step(now - game_last);
-        game_last = now;
-        if (!was_over && game.state() == Game::State::Over) {
-            feedback_beep(now, 300, 250);  // bateu: bipe grave
-            if (game.score() > best) {
-                best = game.score();
-                settings_save_best(best);
-            }
-        }
-        menu.touch(now);
-        idle.touch(now);
-    }
-    menu.update(now);  // 1 min sem botão: fecha sem salvar
-    asleep = !booting && !menu.is_open() && idle.update(state, now, cfg.sleep_after_ms());
+
+    const App& cur = *APPS[launcher.current()];
+    if (launcher.is_open() && cur.update && cur.update(ctx, now) == AppResult::Exit) launcher.close(now);
+    busy = launcher.is_open() && cur.busy && cur.busy();
+    if (busy) idle.touch(now);  // mexendo nas configurações ou jogando: não dorme
+    asleep = !booting && !busy && idle.update(state, now, cfg.sleep_after_ms());
 
     // Limite renovou: bip (só mensagens novas do PC; nada é repetido ao reconectar)
     if (state.renew_count != renew_seen) {
@@ -181,8 +133,18 @@ void loop() {
 
     if (now - last_draw >= 50) {
         last_draw = now;
-        if (booting) ui_boot(oled, now - boot_start);
-        else ui_draw(oled, state, now, muted, screen, slide_start, asleep, cfg, menu,
-                     playing ? &game : nullptr, best);
+        if (booting) {
+            ui_boot(oled, now - boot_start);
+        } else {
+            // Prioridade: app ocupado (config/jogo) > alerta > descanso > app aberto > menu
+            oled.clearBuffer();
+            oled.setFontMode(1);
+            if (busy) cur.draw(oled, ctx, now);
+            else if (alert_visible(state, now, booting)) ui_alert(oled, state, now, ctx.muted);
+            else if (asleep) ui_asleep(oled, now);
+            else if (launcher.is_open()) cur.draw(oled, ctx, now);
+            else launcher_draw(oled, ctx, launcher, now);
+            oled.sendBuffer();
+        }
     }
 }

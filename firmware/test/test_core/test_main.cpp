@@ -7,6 +7,7 @@
 #include "game.h"
 #include "anim.h"
 #include "settings.h"
+#include "launcher.h"
 
 void setUp() {}
 void tearDown() {}
@@ -660,6 +661,78 @@ void test_menu_account_item() {
     TEST_ASSERT_EQUAL(0, m.draft());
 }
 
+// ---------- menu de apps ----------
+void test_launcher_starts_closed_on_first_app() {
+    AppLauncher l(2);
+    TEST_ASSERT_FALSE(l.is_open());
+    TEST_ASSERT_EQUAL_UINT8(0, l.current());
+    TEST_ASSERT_EQUAL_UINT8(2, l.count());
+}
+
+void test_launcher_click_goes_to_next_and_wraps() {
+    AppLauncher l(3);
+    l.click(100);
+    TEST_ASSERT_EQUAL_UINT8(1, l.current());
+    TEST_ASSERT_EQUAL_UINT8(0, l.previous());
+    l.click(200);
+    l.click(300);
+    TEST_ASSERT_EQUAL_UINT8(0, l.current());  // depois do último volta ao primeiro
+    TEST_ASSERT_EQUAL_UINT8(2, l.previous());
+}
+
+void test_launcher_hold_opens_and_close_returns_to_same_app() {
+    AppLauncher l(2);
+    l.click(0);
+    l.hold(10);
+    TEST_ASSERT_TRUE(l.is_open());
+    l.click(20);  // app aberto: clique é do app, o menu não anda
+    TEST_ASSERT_EQUAL_UINT8(1, l.current());
+    l.close(30);
+    TEST_ASSERT_FALSE(l.is_open());
+    TEST_ASSERT_EQUAL_UINT8(1, l.current());
+}
+
+void test_launcher_icon_slides_in_from_right() {
+    AppLauncher l(2);
+    int x;
+    TEST_ASSERT_TRUE(l.icon_x(0, 0, 48, x));  // parado: só o atual, no meio
+    TEST_ASSERT_EQUAL_INT(48, x);
+    TEST_ASSERT_FALSE(l.icon_x(1, 0, 48, x));
+    l.click(1000);
+    TEST_ASSERT_TRUE(l.icon_x(1, 1000, 48, x));  // novo começa fora da tela à direita
+    TEST_ASSERT_EQUAL_INT(48 + 128, x);
+    TEST_ASSERT_TRUE(l.icon_x(0, 1000, 48, x));  // antigo ainda no meio
+    TEST_ASSERT_EQUAL_INT(48, x);
+    TEST_ASSERT_TRUE(l.icon_x(0, 1100, 48, x));  // no meio do caminho os dois andam juntos
+    int xn;
+    l.icon_x(1, 1100, 48, xn);
+    TEST_ASSERT_EQUAL_INT(128, xn - x);
+    TEST_ASSERT_TRUE(l.icon_x(1, 1000 + AppLauncher::SLIDE_MS, 48, x));
+    TEST_ASSERT_EQUAL_INT(48, x);
+    TEST_ASSERT_FALSE(l.icon_x(0, 1000 + AppLauncher::SLIDE_MS, 48, x));
+}
+
+void test_launcher_close_slides_menu_back_from_left() {
+    AppLauncher l(2);
+    l.hold(0);
+    l.close(500);
+    int x;
+    TEST_ASSERT_TRUE(l.icon_x(0, 500, 48, x));
+    TEST_ASSERT_EQUAL_INT(48 - 128, x);
+    TEST_ASSERT_FALSE(l.icon_x(1, 500, 48, x));  // na volta só o app que estava aberto
+    l.icon_x(0, 500 + AppLauncher::SLIDE_MS, 48, x);
+    TEST_ASSERT_EQUAL_INT(48, x);
+}
+
+void test_launcher_single_app_click_does_not_slide() {
+    AppLauncher l(1);
+    l.click(0);
+    TEST_ASSERT_EQUAL_UINT8(0, l.current());
+    int x;
+    l.icon_x(0, 0, 48, x);
+    TEST_ASSERT_EQUAL_INT(48, x);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -712,5 +785,11 @@ int main() {
     RUN_TEST(test_limit_color_bands);
     RUN_TEST(test_renew_and_accounts_messages);
     RUN_TEST(test_menu_account_item);
+    RUN_TEST(test_launcher_starts_closed_on_first_app);
+    RUN_TEST(test_launcher_click_goes_to_next_and_wraps);
+    RUN_TEST(test_launcher_hold_opens_and_close_returns_to_same_app);
+    RUN_TEST(test_launcher_icon_slides_in_from_right);
+    RUN_TEST(test_launcher_close_slides_menu_back_from_left);
+    RUN_TEST(test_launcher_single_app_click_does_not_slide);
     return UNITY_END();
 }
