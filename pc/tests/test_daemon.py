@@ -349,3 +349,36 @@ def test_kept_limits_dropped_after_5h_window_resets():
     clock[0] = 1100.0                               # passou do reset: 95% não vale mais
     d.tick(now=300)
     assert [m for m in d.link.sent if m["t"] == "usage"][-1]["h5"] is None
+
+
+def test_switch_account_drops_old_limits_and_fetches_new():
+    d, calls = make()
+    d.tick(now=0)
+    assert d.status()["h5"] == 78
+    d.link.sent.clear()
+    d.switch_account(lambda: "tok2")
+    assert d.status()["h5"] is None  # nunca mostra o número da conta antiga
+    d.fetch = lambda t: calls.append(t) or Limits(5, 6, 100)
+    d.tick(now=1)  # não espera os 5 min
+    assert calls[-1] == "tok2"
+    assert d.status()["h5"] == 5
+
+
+def test_switch_account_during_fetch_discards_old_result():
+    d, calls = make()
+
+    def fetch(t):
+        d.switch_account(lambda: None)  # trocou de conta enquanto consultava
+        return Limits(99, 99, 1)
+    d.fetch = fetch
+    d.tick(now=0)
+    assert d.status()["h5"] is None
+
+
+def test_switch_account_resets_backoff():
+    d, calls = make(limits=None)
+    d.tick(now=0)
+    d.tick(now=601)
+    assert d._fails == 2
+    d.switch_account(lambda: "tok2")
+    assert d._fails == 0 and d._next_limits is None

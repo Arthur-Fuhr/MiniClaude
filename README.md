@@ -51,6 +51,15 @@ python -m miniclaude run                # deixa rodando
 
 Vem de um endpoint **não documentado** da Anthropic e usa o login do Claude Code de terminal em `~/.claude/.credentials.json` (o app desktop guarda o dele em outro lugar). O MiniClaude renova esse login sozinho antes de vencer e grava o novo no mesmo arquivo. Sem login, a tela mostra `--%` e o resto funciona normal.
 
+### Duas contas (Trocar conta)
+
+No ícone da bandeja: **Trocar conta ▸ Conta 1 — e-mail / Conta 2 — e-mail / Adicionar outra conta…**. A conta marcada é a que o aparelho mostra (limite de 5h, semanal e Ritmo); a troca vale na hora, sem reiniciar.
+
+- **Conta 1** é o login normal do Claude Code (`~/.claude`).
+- **Adicionar outra conta…** cria `%APPDATA%\MiniClaude\contas\2` e abre `claude auth login` só para ela (com `CLAUDE_CONFIG_DIR`, o jeito que a documentação do Claude Code indica para várias contas). Entre no navegador com a outra conta; o e-mail aparece no menu quando o login termina.
+- Trocar de conta **não muda o Claude Code do terminal**: ele continua na conta em que estiver. Os "tokens hoje" continuam somando todas as sessões do PC.
+- Para tirar uma conta extra, feche o MiniClaude e apague a pasta dela em `%APPDATA%\MiniClaude\contas`.
+
 ## Desenvolvimento
 
 ```powershell

@@ -38,7 +38,11 @@ def run_tray() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S",
                         filename=str(paths.log_path()), encoding="utf-8")
     cfg = load_config()
-    daemon = build_daemon(cfg, CLAUDE_DIR)
+
+    def active():
+        return account.find_profile(account.profiles(), cfg["active_account"])
+
+    daemon = build_daemon(cfg, CLAUDE_DIR, active().claude_dir)
     try:
         start_hook_server(daemon.on_hook_event)
     except OSError:
@@ -58,10 +62,50 @@ def run_tray() -> int:
     def connect_account():
         cfg["account_connected"] = True
         save_config(None, cfg)
-        if not account.has_login(CLAUDE_DIR):
-            account.start_login()  # abre o navegador; o TokenStore lê o login quando ele chegar
-        daemon.set_token_getter(TokenStore(CLAUDE_DIR).get)
-        log.info("conta do Claude conectada")
+        prof = active()
+        if not account.has_login(prof.claude_dir):
+            account.start_login(prof)  # abre o navegador; o TokenStore lê o login quando ele chegar
+        daemon.set_token_getter(TokenStore(prof.claude_dir).get)
+        log.info("conta do Claude conectada (conta %s)", prof.id)
+
+    def use_profile(prof):
+        """Troca a conta mostrada no aparelho (o Claude Code do terminal não muda)."""
+        cfg["active_account"] = prof.id
+        cfg["account_connected"] = True
+        save_config(None, cfg)
+        if not account.has_login(prof.claude_dir):
+            account.start_login(prof)
+        daemon.switch_account(TokenStore(prof.claude_dir).get)
+        log.info("trocou para a conta %s", prof.id)
+
+    def pick_account(prof):
+        def action(icon, item):
+            try:
+                use_profile(prof)
+            except Exception:
+                log.exception("erro trocando de conta")
+            icon.update_menu()
+        return action
+
+    def add_account(icon, item):
+        if not account.has_cli():
+            log.warning("comando claude não encontrado: não dá pra entrar em outra conta")
+            return
+        try:
+            empty = next((p for p in account.profiles()[1:]
+                          if not account.has_login(p.claude_dir)), None)
+            use_profile(empty or account.new_profile())  # abre o navegador pra entrar na conta nova
+        except Exception:
+            log.exception("erro adicionando conta")
+        icon.update_menu()
+
+    def account_items():
+        items = [pystray.MenuItem(account.label(p), pick_account(p), radio=True,
+                                  checked=(lambda i, pid=p.id: cfg["account_connected"]
+                                           and active().id == pid))
+                 for p in account.profiles()]
+        return (*items, pystray.Menu.SEPARATOR,
+                pystray.MenuItem("Adicionar outra conta…", add_account))
 
     def disconnect_account():
         cfg["account_connected"] = False
@@ -111,6 +155,7 @@ def run_tray() -> int:
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(lambda i: "Desconectar conta do Claude" if cfg["account_connected"]
                          else "Conectar conta do Claude…", toggle_account),
+        pystray.MenuItem("Trocar conta", pystray.Menu(account_items)),
         pystray.MenuItem("Iniciar com o Windows", toggle_autostart,
                          checked=lambda i: autostart.is_enabled()),
         pystray.MenuItem("Abrir log", lambda icon, item: os.startfile(paths.log_path())),
@@ -121,7 +166,13 @@ def run_tray() -> int:
 
     def watcher():
         shown = None
+        labels = None
         while not stop.is_set():
+            now_labels = [account.label(p) for p in account.profiles()]
+            if now_labels != labels:  # o login terminou no navegador: mostra o e-mail no menu
+                if labels is not None:
+                    icon.update_menu()
+                labels = now_labels
             st = daemon.status()
             if st["connected"] != shown:
                 shown = st["connected"]

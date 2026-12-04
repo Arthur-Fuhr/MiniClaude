@@ -40,15 +40,17 @@ def test_has_login(tmp_path):
     assert account.has_login(tmp_path) is True
 
 
-def test_start_login_without_cli():
+def test_start_login_without_cli(tmp_path):
     calls = []
-    assert account.start_login(which=lambda n: None, popen=lambda *a, **k: calls.append(a)) is False
+    prof = account.Profile("1", tmp_path, tmp_path / ".claude.json")
+    assert account.start_login(prof, which=lambda n: None, popen=lambda *a, **k: calls.append(a)) is False
     assert calls == []
 
 
-def test_start_login_runs_claude_auth_login():
+def test_start_login_runs_claude_auth_login(tmp_path):
     calls = []
-    ok = account.start_login(which=lambda n: "C:/npm/claude.cmd",
+    prof = account.Profile("1", tmp_path, tmp_path / ".claude.json")
+    ok = account.start_login(prof, which=lambda n: "C:/npm/claude.cmd",
                              popen=lambda args, **k: calls.append((args, k)))
     assert ok is True
     assert calls[0][0] == ["C:/npm/claude.cmd", "auth", "login"]
