@@ -82,6 +82,7 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
         apps_on = 0;
         for (const char* id : doc["on"].as<JsonArray>()) {
             if (id && !strcmp(id, "cs2")) apps_on |= APP_BIT_CS2;
+            if (id && !strcmp(id, "monitor")) apps_on |= APP_BIT_MONITOR;
         }
     } else if (!strcmp(t, "cs2")) {
         auto ch = [&](const char* key, char def) {
@@ -98,6 +99,16 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
                   doc["$"] | (int32_t)0, u8("k", 10), u8("hs", 10), u8("fl", 255), u8("bn", 255),
                   u8("ct", 99), u8("tt", 99), ch("tm", '-'), ch("b", '-'), left, now_ms, rt,
                   doc["rx"] | false);
+    } else if (!strcmp(t, "mon")) {
+        auto num = [&](const char* key) -> int32_t {
+            return doc[key].is<int32_t>() ? doc[key].as<int32_t>() : -1;
+        };
+        auto i16 = [&](const char* key) -> int16_t {
+            int32_t v = num(key);
+            return (int16_t)(v < -1 ? -1 : v > 30000 ? 30000 : v);
+        };
+        mon.apply(i16("c"), i16("r"), i16("g"), i16("ct"), i16("gt"), i16("ru"), i16("rt"),
+                  num("vu"), num("vt"), i16("gp"), i16("gc"), i16("gf"), doc["gn"] | "", now_ms);
     } else if (!strcmp(t, "time")) {
         epoch_at_ms = doc["epoch"] | (int64_t)0;
         epoch_set_ms = now_ms;

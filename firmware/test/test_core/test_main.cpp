@@ -9,6 +9,7 @@
 #include "settings.h"
 #include "launcher.h"
 #include "cs2.h"
+#include "monitor.h"
 
 void setUp() {}
 void tearDown() {}
@@ -841,6 +842,96 @@ void test_cs2_round_clock() {
     TEST_ASSERT_EQUAL_STRING("0:00", buf);
 }
 
+// ---------- Monitor do PC ----------
+
+void test_mon_parse_full() {
+    DeviceState s;
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"mon\",\"c\":38,\"r\":79,\"ru\":253,\"rt\":32,\"g\":50,"
+                             "\"gt\":55,\"ct\":64,\"vu\":5419,\"vt\":12288,\"gp\":71,\"gc\":1965,"
+                             "\"gf\":35,\"gn\":\"RTX 3060\"}", 1000));
+    const PcMon& m = s.mon;
+    TEST_ASSERT_TRUE(mon_active(m, 1000));
+    TEST_ASSERT_EQUAL(38, m.cpu);
+    TEST_ASSERT_EQUAL(79, m.ram);
+    TEST_ASSERT_EQUAL(50, m.gpu);
+    TEST_ASSERT_EQUAL(64, m.cpu_t);
+    TEST_ASSERT_EQUAL(55, m.gpu_t);
+    TEST_ASSERT_EQUAL(253, m.ram_used10);
+    TEST_ASSERT_EQUAL(32, m.ram_total);
+    TEST_ASSERT_EQUAL(5419, m.vram_used);
+    TEST_ASSERT_EQUAL(12288, m.vram_total);
+    TEST_ASSERT_EQUAL(71, m.gpu_w);
+    TEST_ASSERT_EQUAL(1965, m.gpu_mhz);
+    TEST_ASSERT_EQUAL(35, m.gpu_fan);
+    TEST_ASSERT_EQUAL_STRING("RTX 3060", m.gpu_name);
+    TEST_ASSERT_EQUAL(1000u, s.last_msg_ms);
+}
+
+void test_mon_missing_fields_are_unknown() {
+    DeviceState s;
+    s.apply("{\"t\":\"mon\",\"c\":12,\"r\":40}", 0);
+    TEST_ASSERT_EQUAL(12, s.mon.cpu);
+    TEST_ASSERT_EQUAL(-1, s.mon.gpu);
+    TEST_ASSERT_EQUAL(-1, s.mon.cpu_t);
+    TEST_ASSERT_EQUAL(-1, s.mon.gpu_t);
+    TEST_ASSERT_EQUAL(-1, s.mon.vram_total);
+    TEST_ASSERT_EQUAL_STRING("", s.mon.gpu_name);
+    TEST_ASSERT_EQUAL(PcMon::NONE, s.mon.hist(true, 0));
+    TEST_ASSERT_EQUAL(12, s.mon.hist(false, 0));
+}
+
+void test_mon_stale_after_silence() {
+    PcMon m;
+    TEST_ASSERT_FALSE(mon_active(m, 0));
+    m.apply(1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, "", 1000);
+    TEST_ASSERT_TRUE(mon_active(m, 1000 + PcMon::STALE_MS));
+    TEST_ASSERT_FALSE(mon_active(m, 1001 + PcMon::STALE_MS));
+}
+
+void test_mon_history_keeps_last_60_in_order() {
+    PcMon m;
+    for (int i = 0; i < 70; i++)
+        m.apply(i, 0, 100 - i, -1, -1, -1, -1, -1, -1, -1, -1, -1, "", (uint32_t)i * 1000);
+    TEST_ASSERT_EQUAL(PcMon::HIST, m.hist_n);
+    TEST_ASSERT_EQUAL(10, m.hist(false, 0));   // a mais antiga que sobrou
+    TEST_ASSERT_EQUAL(69, m.hist(false, PcMon::HIST - 1));
+    TEST_ASSERT_EQUAL(31, m.hist(true, PcMon::HIST - 1));
+    TEST_ASSERT_EQUAL(PcMon::NONE, m.hist(false, PcMon::HIST));
+}
+
+void test_mon_history_clamps_over_100() {
+    PcMon m;
+    m.apply(130, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, "", 0);
+    TEST_ASSERT_EQUAL(100, m.hist(false, 0));
+}
+
+void test_mon_hot_thresholds_and_unknown() {
+    PcMon m;
+    TEST_ASSERT_FALSE(mon_cpu_hot(m));  // -1 = não sabe: nunca "quente"
+    TEST_ASSERT_FALSE(mon_gpu_hot(m));
+    m.cpu_t = PcMon::CPU_HOT - 1;
+    m.gpu_t = PcMon::GPU_HOT;
+    TEST_ASSERT_FALSE(mon_cpu_hot(m));
+    TEST_ASSERT_TRUE(mon_gpu_hot(m));
+}
+
+void test_mon_ping_now_then_every_4s() {
+    MonPing p;
+    TEST_ASSERT_TRUE(p.due(500));
+    TEST_ASSERT_FALSE(p.due(500 + PcMon::PING_MS - 1));
+    TEST_ASSERT_TRUE(p.due(500 + PcMon::PING_MS));
+    p.reset();  // abriu de novo: avisa na hora
+    TEST_ASSERT_TRUE(p.due(500 + PcMon::PING_MS + 10));
+}
+
+void test_apps_message_monitor_bit() {
+    DeviceState s;
+    s.apply("{\"t\":\"apps\",\"on\":[\"cs2\",\"monitor\"]}", 0);
+    TEST_ASSERT_EQUAL(APP_BIT_CS2 | APP_BIT_MONITOR, s.apps_on);
+    s.apply("{\"t\":\"apps\",\"on\":[\"monitor\"]}", 0);
+    TEST_ASSERT_EQUAL(APP_BIT_MONITOR, s.apps_on);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -908,5 +999,13 @@ int main() {
     RUN_TEST(test_visible_apps_skip_disabled);
     RUN_TEST(test_launcher_set_apps_keeps_or_closes);
     RUN_TEST(test_cs2_round_clock);
+    RUN_TEST(test_mon_parse_full);
+    RUN_TEST(test_mon_missing_fields_are_unknown);
+    RUN_TEST(test_mon_stale_after_silence);
+    RUN_TEST(test_mon_history_keeps_last_60_in_order);
+    RUN_TEST(test_mon_history_clamps_over_100);
+    RUN_TEST(test_mon_hot_thresholds_and_unknown);
+    RUN_TEST(test_mon_ping_now_then_every_4s);
+    RUN_TEST(test_apps_message_monitor_bit);
     return UNITY_END();
 }

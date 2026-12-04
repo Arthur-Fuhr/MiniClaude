@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,7 +38,11 @@ CS2 = PluginInfo("cs2", "CS2 (Counter-Strike 2)",
                  "Cronômetro da bomba com bip e luz vermelha, vida, colete, dinheiro e kills do "
                  "round. Usa a integração oficial da Valve (Game State Integration), a mesma de "
                  "programas como o da Logitech: não lê a memória do jogo.", optional=True)
-PLUGINS = [CLAUDE, CS2]
+MONITOR = PluginInfo("monitor", "Monitor do PC",
+                     "Uso de CPU, GPU e RAM, temperaturas e um gráfico do último minuto, pra "
+                     "deixar do lado enquanto joga ou compila. Só lê enquanto o app está aberto "
+                     "no aparelho.", optional=True)
+PLUGINS = [CLAUDE, CS2, MONITOR]
 
 
 def find(pid: str) -> PluginInfo | None:
@@ -75,6 +80,11 @@ def status(cfg: dict, pid: str) -> tuple[bool, str]:
     """(instalado?, texto da situação pra janela Apps)."""
     if pid == "claude":
         return True, "Sempre ligado."
+    if pid == "monitor":
+        if not is_installed(cfg, "monitor"):
+            return False, "Clique em Instalar e abra o app Monitor no aparelho."
+        return True, ("Ligado ✓  Temperatura da CPU só com o LibreHardwareMonitor aberto "
+                      "(servidor web na porta 8085).")
     if pid != "cs2":
         return False, ""
     d = cs2_cfg_dir(cfg)
@@ -175,12 +185,18 @@ class PluginHost:
     """Liga e desliga o que os plugins precisam enquanto o programa roda e junta as
     mensagens deles pro aparelho (o Daemon chama messages() a cada ciclo)."""
 
-    def __init__(self, cfg: dict, clock=time.monotonic, gsi_port: int = cs2_paths.GSI_PORT):
+    def __init__(self, cfg: dict, clock=time.monotonic, gsi_port: int = cs2_paths.GSI_PORT,
+                 monitor_factory=None):
         self.cfg = cfg
         self.clock = clock
         self.gsi_port = gsi_port
         self._cs2_state = None
         self._cs2_server = None
+        self._monitor_factory = monitor_factory
+        self._monitor = None
+        self._mon_stop: threading.Event | None = None
+        self._mon_pending: bytes | None = None
+        self._mon_lock = threading.Lock()
 
     def apply(self) -> None:
         """Acompanha o que está instalado agora (chamar depois de instalar/remover)."""
@@ -192,6 +208,56 @@ class PluginHost:
             self._cs2_server.server_close()
             self._cs2_server = None
             self._cs2_state = None
+        want_mon = is_installed(self.cfg, "monitor")
+        if want_mon and self._monitor is None:
+            self._start_monitor()
+        elif not want_mon and self._monitor is not None:
+            self._stop_monitor()
+
+    # ---------- Monitor do PC ----------
+
+    def _start_monitor(self) -> None:
+        factory = self._monitor_factory
+        if factory is None:
+            from .monitor import Monitor as factory
+        try:
+            self._monitor = factory()
+        except Exception:
+            log.exception("Monitor: não deu pra começar (psutil faltando?)")
+            return
+        stop = self._mon_stop = threading.Event()
+
+        def loop():  # thread própria: ler a GPU/LibreHardwareMonitor não atrasa a bomba do CS2
+            while not stop.wait(0.25):
+                try:
+                    self.monitor_step(self.clock())
+                except Exception:
+                    log.exception("Monitor: erro lendo o PC")
+
+        threading.Thread(target=loop, name="monitor", daemon=True).start()
+
+    def _stop_monitor(self) -> None:
+        if self._mon_stop is not None:
+            self._mon_stop.set()
+        self._mon_stop = None
+        self._monitor = None
+        with self._mon_lock:
+            self._mon_pending = None
+
+    def monitor_step(self, now: float) -> None:
+        """Lê o PC se o app Monitor está aberto no aparelho (a thread chama a cada 0,25 s)."""
+        m = self._monitor
+        if m is None:
+            return
+        out = m.step(now)
+        if out is not None:
+            with self._mon_lock:
+                self._mon_pending = out
+
+    def on_device(self, msg: dict) -> None:
+        """Mensagem do aparelho pros plugins: {"t":"mon","on":0|1} (app Monitor aberto)."""
+        if msg.get("t") == "mon" and self._monitor is not None:
+            self._monitor.on_device(msg, self.clock())
 
     def _start_cs2(self) -> None:
         from .cs2 import Cs2State, start_gsi_server
@@ -211,6 +277,7 @@ class PluginHost:
         log.info("CS2: esperando o jogo em 127.0.0.1:%d", self.gsi_port)
 
     def stop(self) -> None:
+        self._stop_monitor()
         if self._cs2_server is not None:
             self._cs2_server.shutdown()
             self._cs2_server.server_close()
@@ -238,4 +305,8 @@ class PluginHost:
                 m = st.message(now)
                 if m is not None:
                     out.append(m)
+        with self._mon_lock:
+            if self._mon_pending is not None:
+                out.append(self._mon_pending)
+                self._mon_pending = None
         return out
