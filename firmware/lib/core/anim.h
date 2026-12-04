@@ -24,6 +24,10 @@ static constexpr uint32_t MARQUEE_PAUSE_MS = 1200;
 static constexpr uint32_t MARQUEE_MS_PER_PX = 40;
 int marquee_offset(uint32_t now_ms, int text_w, int avail_w);
 
+// Cor do LED com o aparelho parado = o maior uso entre 5h e semanal (-1 = desconhecido):
+// azul até 74%, amarelo de 75% a 89%, vermelho de 90% em diante. Verde fica só pro "pronto".
+void limit_color(int16_t h5, int16_t wk, uint8_t& r, uint8_t& g, uint8_t& b);
+
 // O PC mandou alguma coisa nos últimos 15 s?
 static constexpr uint32_t PC_SILENCE_MS = 15000;
 bool pc_connected(const DeviceState& s, uint32_t now_ms);

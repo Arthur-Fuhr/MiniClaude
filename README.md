@@ -54,14 +54,18 @@ python -m miniclaude run                # deixa rodando
   - **Luz** (Ligada/Desligada): o LED colorido.
   - **Descanso** (1 min/5 min/15 min/Nunca): quanto tempo parado até o bonequinho dormir.
   - **Pronto some** (Nunca/1 min/5 min): o aviso PRONTO! sai sozinho depois desse tempo.
+  - **Conta**: mostra a conta do Claude que o aparelho está usando. Dentro dela, cada clique passa pra próxima conta e segurar troca (igual ao "Trocar conta" da bandeja).
 - **Extras → Jogo do pulo**: o bonequinho corre e pula bugs e blocos de erro. Clique pula (e recomeça depois de perder), segurar sai. O recorde fica salvo.
 
 ## Alertas
 
-- **Pronto**: LED verde, nome da sessão em cima, bonequinho pulando e PRONTO! grande. Sem som. Some sozinho quando você manda outra mensagem naquela sessão.
+- **Pronto**: LED verde piscando, nome da sessão em cima, bonequinho pulando e PRONTO! grande. Sem som. Some sozinho quando você manda outra mensagem naquela sessão.
 - **Esperando você** (pedido de permissão): LED laranja, tela piscando, sem som. Some quando a sessão volta a trabalhar.
 
 ## Limite do plano (5h / semanal)
+
+- **LED** (quando não tem alerta): mostra o maior uso entre o limite de 5h e o semanal. **Azul** até 74%, **amarelo** de 75% a 89%, **vermelho** de 90% pra cima. Fica fraquinho parado e "respira" enquanto o Claude trabalha. Verde é só pro PRONTO.
+- **Bip de renovou**: três notinhas subindo quando o limite de 5h (ou o semanal) renova. Respeita o Volume.
 
 Vem de um endpoint **não documentado** da Anthropic e usa o login do Claude Code de terminal em `~/.claude/.credentials.json` (o app desktop guarda o dele em outro lugar). O MiniClaude renova esse login sozinho antes de vencer e grava o novo no mesmo arquivo. Sem login, a tela mostra `--%` e o resto funciona normal.
 

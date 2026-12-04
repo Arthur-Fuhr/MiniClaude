@@ -382,3 +382,80 @@ def test_switch_account_resets_backoff():
     assert d._fails == 2
     d.switch_account(lambda: "tok2")
     assert d._fails == 0 and d._next_limits is None
+
+
+# ---------- bip quando o limite renova ----------
+def renew_daemon(lim, clock):
+    results = [lim]
+    return Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: "t",
+                  fetch=lambda t: results.pop(0) if results else None,
+                  today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+
+
+def renews(link):
+    return [m["w"] for m in link.sent if m["t"] == "renew"]
+
+
+def test_renew_5h_sent_once_when_window_ends():
+    clock = [1000.0]
+    d = renew_daemon(Limits(95, 30, 60, reset_5h_at=1060.0, wk_reset_at=99999.0), clock)
+    d.tick(now=0)
+    assert renews(d.link) == []
+    clock[0] = 1061.0
+    d.tick(now=1)
+    assert renews(d.link) == ["5h"]
+    clock[0] = 1070.0
+    d.tick(now=6)
+    assert renews(d.link) == ["5h"]                 # só uma vez
+
+
+def test_renew_weekly():
+    clock = [1000.0]
+    d = renew_daemon(Limits(10, 95, 60, reset_5h_at=5000.0, wk_reset_at=1030.0), clock)
+    d.tick(now=0)
+    clock[0] = 1031.0
+    d.tick(now=1)
+    assert renews(d.link) == ["wk"]
+
+
+def test_no_renew_beep_long_after_reset_or_without_limits():
+    clock = [1000.0]
+    d = renew_daemon(Limits(95, 30, 60, reset_5h_at=1060.0), clock)
+    d.tick(now=0)
+    clock[0] = 1060.0 + 3600                        # PC dormiu: renovou faz tempo, sem bip
+    d.tick(now=1)
+    assert renews(d.link) == []
+    d2, _ = make(token=None)                       # sem login: nada
+    d2.tick(now=0)
+    assert renews(d2.link) == []
+
+
+# ---------- contas no aparelho ----------
+def test_accounts_sent_on_connect_and_when_changed():
+    d, _ = make()
+    info = [([("1", "joao"), ("2", "Conta 2")], "1")]
+    d.accounts = lambda: info[0]
+    d.tick(now=0)
+    acc = [m for m in d.link.sent if m["t"] == "accts"]
+    assert acc == [{"t": "accts", "items": [{"id": "1", "n": "joao"}, {"id": "2", "n": "Conta 2"}],
+                    "a": "1"}]
+    d.link.sent.clear()
+    d.tick(now=5)
+    assert "accts" not in types(d.link)            # nada mudou: não repete
+    info[0] = ([("1", "joao"), ("2", "Conta 2")], "2")
+    d.tick(now=10)
+    assert [m["a"] for m in d.link.sent if m["t"] == "accts"] == ["2"]
+
+
+def test_device_asks_to_switch_account():
+    d, _ = make()
+    asked = []
+    d.accounts = lambda: ([("1", "a"), ("2", "b")], "1")
+    d.on_account_request = asked.append
+    d.tick(now=0)
+    d.link.incoming = [b'{"t":"use_acct","id":"2"}']
+    d.tick(now=1)
+    assert asked == ["2"]
+    d.link.incoming = [b'{"t":"use_acct","id":"9"}', b'{"t":"use_acct","id":7}']
+    d.tick(now=2)
+    assert asked == ["2"]                          # conta que não existe / id estranho: ignora

@@ -78,6 +78,18 @@ def run_tray() -> int:
         daemon.switch_account(TokenStore(prof.claude_dir).get)
         log.info("trocou para a conta %s", prof.id)
 
+    def device_accounts():
+        items = [(p.id, account.short_name(p)) for p in account.profiles()]
+        return items, (active().id if cfg["account_connected"] else None)
+
+    def device_use_account(pid):
+        prof = next((p for p in account.profiles() if p.id == pid), None)
+        if prof is not None:
+            use_profile(prof)
+
+    daemon.accounts = device_accounts
+    daemon.on_account_request = device_use_account
+
     def pick_account(prof):
         def action(icon, item):
             try:

@@ -230,7 +230,8 @@ static void draw_config(U8G2& g, int dx, uint32_t now_ms) {
 // Na opção sendo mudada, o valor fica entre setinhas que piscam.
 static float shown_cursor_y = 18;
 
-static void draw_menu(U8G2& g, const Settings& cfg, const SettingsMenu& m, uint32_t now_ms) {
+static void draw_menu(U8G2& g, const Settings& cfg, const SettingsMenu& m, const DeviceState& s,
+                      uint32_t now_ms) {
     const uint8_t ROWS = 3;
     const uint8_t count = m.item_count();
     uint8_t first = list_first_visible(m.cursor(), count, ROWS);
@@ -245,8 +246,15 @@ static void draw_menu(U8G2& g, const Settings& cfg, const SettingsMenu& m, uint3
         bool sel = id == m.cursor();
         g.setDrawColor(2);  // XOR: texto escuro em cima da faixa, claro fora dela
         g.drawStr(3, y, m.item_label(id));
-        if (m.item_is_setting(id)) {
-            const char* val = setting_value_text(id, sel && editing ? m.draft() : cfg.v[id]);
+        bool is_acct = m.page() == SettingsMenu::Page::Main && id == SettingsMenu::ACCOUNT;
+        if (m.item_is_setting(id) || is_acct) {
+            const char* val;
+            if (is_acct) {  // conta ativa (ou a que está sendo escolhida); "--" sem PC/contas
+                int8_t k = sel && editing ? (int8_t)m.draft() : s.acct_active;
+                val = k >= 0 && k < s.nacct ? s.acct[k].n : "--";
+            } else {
+                val = setting_value_text(id, sel && editing ? m.draft() : cfg.v[id]);
+            }
             int w = g.getStrWidth(val);
             int x = 123 - w;
             if (sel && editing) {
@@ -395,7 +403,7 @@ void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t
     } else if (menu.is_open()) {
         draw_status(g, s, now_ms, muted,
                     menu.page() == SettingsMenu::Page::Extras ? "EXTRAS" : "CONFIGURACOES");
-        draw_menu(g, cfg, menu, now_ms);
+        draw_menu(g, cfg, menu, s, now_ms);
     } else if (!pc_connected(s, now_ms)) {
         draw_disconnected(g, now_ms);
     } else if (s.current()) {

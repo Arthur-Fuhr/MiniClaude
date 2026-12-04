@@ -39,6 +39,19 @@ struct DeviceState {
     bool no_login = false;   // PC sem login do Claude: Uso mostra como conectar
     bool pace_warn = false;  // bate 100% em menos de 30 min: Ritmo pisca
 
+    // Limite renovou (5h ou semanal): conta quantas vezes, o aparelho bipa quando muda.
+    uint8_t renew_count = 0;
+
+    // Contas do PC (item "Conta" das Configurações): só id e nome curto.
+    static constexpr uint8_t MAX_ACCT = 4;
+    struct Account {
+        char id[4];
+        char n[13];
+    };
+    Account acct[MAX_ACCT] = {};
+    uint8_t nacct = 0;
+    int8_t acct_active = -1;  // índice em acct, -1 = nenhuma (conta desconectada)
+
     bool apply(const char* json_line, uint32_t now_ms);
     void ack();
     const Alert* current() const;

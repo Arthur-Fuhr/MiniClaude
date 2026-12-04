@@ -10,8 +10,8 @@ from datetime import date, datetime
 from .alerts import handle_hook_event
 from .activity import ActivityReader
 from .pace import PaceTracker
-from .protocol import (SID_LEN, clear_msg, now_msg, pace_msg, parse_device_line, sessions_msg,
-                       time_msg, usage_msg)
+from .protocol import (SID_LEN, accounts_msg, clear_msg, now_msg, pace_msg, parse_device_line,
+                       renew_msg, sessions_msg, time_msg, usage_msg)
 from .sessions import SessionTracker
 
 log = logging.getLogger(__name__)
@@ -21,6 +21,8 @@ LIMITS_EVERY_S = 300          # o endpoint de uso devolve 429 se consultado a ca
 LIMITS_MAX_BACKOFF_S = 1800
 LIMITS_STALE_S = 1800
 MAX_ALERTS = 4
+# Bip de "limite renovou" só se o reset foi agora há pouco (PC que dormiu não bipa atrasado).
+RENEW_WINDOW_S = 120
 # Escrita no transcript até X s depois do aviso ainda é do próprio pedido de permissão.
 WAITING_GRACE_S = 5
 
@@ -47,6 +49,12 @@ class Daemon:
         self._next_beat = None
         self._now_msg: bytes | None = None
         self._alerts: list[tuple[str, bytes]] = []  # (sid, mensagem), igual à fila do firmware
+        self._renewed: set[tuple[str, float]] = set()  # (janela, reset_at) que já bipou
+        # Item "Conta" das Configurações do aparelho (a bandeja liga esses dois):
+        # accounts() -> ([(id, nome curto)], id ativo); on_account_request(id) troca a conta.
+        self.accounts = None
+        self.on_account_request = None
+        self._accts_sent: bytes | None = None
 
     def status(self) -> dict:
         lim = self._limits
@@ -89,6 +97,8 @@ class Daemon:
                 replay = True
             elif msg["t"] == "ack" and self._alerts:
                 self._alerts.pop(0)
+            elif msg["t"] == "use_acct":
+                self._account_request(msg.get("id"))
 
         with self._lock:
             events, self._events = self._events, []
@@ -108,6 +118,7 @@ class Daemon:
                 else:
                     self._waiting.pop(sid, None)
 
+        self._check_renew()
         if self._next_limits is None or now >= self._next_limits:
             # agenda a próxima ANTES de chamar fora: se der exceção, não tenta de novo a cada ciclo
             self._next_limits = now + LIMITS_EVERY_S
@@ -128,11 +139,59 @@ class Daemon:
             self._next_beat = now + HEARTBEAT_S
             self._clear_answered_permissions()
             self._send_status()
+            self._send_accounts(force=replay)
             if replay:
                 if self._now_msg:
                     self.link.send(self._now_msg)
                 for _, m in self._alerts:
                     self.link.send(m)
+
+    def _check_renew(self) -> None:
+        """A janela de 5h (ou a semana) acabou agora: manda um "renew" (o aparelho bipa)."""
+        lim = self._limits
+        if lim is None:
+            return
+        wall = self.wall()
+        for window, at in (("5h", lim.reset_5h_at), ("wk", lim.wk_reset_at)):
+            if at is None or (window, at) in self._renewed:
+                continue
+            if 0 <= wall - at <= RENEW_WINDOW_S:
+                self._renewed.add((window, at))
+                log.info("limite %s renovou", window)
+                self.link.send(renew_msg(window))
+            elif wall - at > RENEW_WINDOW_S:
+                self._renewed.add((window, at))  # passou faz tempo: não bipa mais
+
+    def _send_accounts(self, force: bool) -> None:
+        if self.accounts is None:
+            return
+        try:
+            items, active = self.accounts()
+        except Exception:
+            log.exception("erro lendo as contas")
+            return
+        m = accounts_msg(items, active)
+        if force or m != self._accts_sent:
+            self._accts_sent = m
+            self.link.send(m)
+
+    def _account_request(self, pid) -> None:
+        """O aparelho pediu outra conta (Configurações → Conta)."""
+        if self.accounts is None or self.on_account_request is None or not isinstance(pid, str):
+            return
+        try:
+            ids = [i for i, _ in self.accounts()[0]]
+        except Exception:
+            log.exception("erro lendo as contas")
+            return
+        if pid not in ids:
+            return
+        log.info("aparelho pediu a conta %s", pid)
+        try:
+            self.on_account_request(pid)
+        except Exception:
+            log.exception("erro trocando de conta pelo aparelho")
+        self._next_beat = None  # manda a conta nova já no próximo ciclo
 
     def _refresh_limits(self, now: float) -> None:
         """Consulta o limite do plano. O endpoint devolve 429 se consultado demais:

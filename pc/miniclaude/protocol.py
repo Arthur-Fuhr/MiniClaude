@@ -51,6 +51,16 @@ def time_msg(epoch: int, tz: int) -> bytes:
     return _encode({"t": "time", "epoch": epoch, "tz": tz})
 
 
+def accounts_msg(items: list[tuple[str, str]], active: str | None) -> bytes:
+    """Contas pro item "Conta" das Configurações: só id e nome curto (nunca token)."""
+    return _encode({"t": "accts", "items": [{"id": i, "n": n} for i, n in items], "a": active})
+
+
+def renew_msg(window: Literal["5h", "wk"]) -> bytes:
+    """O limite (5h ou semanal) acabou de renovar: o aparelho dá um bip."""
+    return _encode({"t": "renew", "w": window})
+
+
 def parse_device_line(line: bytes) -> dict | None:
     try:
         obj = json.loads(line.decode("utf-8").strip())

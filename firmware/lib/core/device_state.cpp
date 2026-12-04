@@ -42,6 +42,20 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
         for (uint8_t i = 0; i < qlen;) {
             if (!strcmp(queue[i].sid, sid)) remove_at(i); else i++;
         }
+    } else if (!strcmp(t, "renew")) {
+        renew_count++;
+    } else if (!strcmp(t, "accts")) {
+        nacct = 0;
+        acct_active = -1;
+        const char* a = doc["a"] | "";
+        for (JsonObject it : doc["items"].as<JsonArray>()) {
+            if (nacct == MAX_ACCT) break;
+            Account& x = acct[nacct];
+            copy_str(x.id, sizeof x.id, it["id"] | "");
+            copy_str(x.n, sizeof x.n, it["n"] | "?");
+            if (a[0] && !strcmp(x.id, a)) acct_active = (int8_t)nacct;
+            nacct++;
+        }
     } else if (!strcmp(t, "now")) {
         const char* st = doc["state"] | "idle";
         now_state = !strcmp(st, "working") ? 'w' : !strcmp(st, "waiting") ? 'a' : 'i';

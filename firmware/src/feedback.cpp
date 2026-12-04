@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <math.h>
 
+#include "anim.h"
 #include "config.h"
 
 // Compatível com o core Arduino-ESP32 2.x (canais) e 3.x (por pino).
@@ -76,21 +77,47 @@ void feedback_boot(uint32_t t_ms) {
     set_tone((int32_t)(click_until - millis()) > 0 ? beep_freq : 0);  // só o bipe de clique
 }
 
+static uint32_t renew_start = 0;
+static bool renew_on = false;
+
+void feedback_renew(uint32_t now_ms) {
+    renew_start = now_ms;
+    renew_on = true;
+}
+
+// "Renovou": três notas subindo (dó-mi-sol), diferente do bipe de clique e do fim de jogo.
+static uint32_t renew_tone(uint32_t now_ms) {
+    if (!renew_on) return 0;
+    uint32_t t = now_ms - renew_start;
+    if (t < 110) return 1047;
+    if (t < 220) return 1319;
+    if (t < 400) return 1568;
+    renew_on = false;
+    return 0;
+}
+
 void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool connected) {
-    // Alertas são silenciosos (pedido do usuário): só LED e tela. Som só no clique.
+    // Alertas são silenciosos (pedido do usuário): só LED e tela.
     const Alert* a = s.current();
-    uint32_t f = (int32_t)(click_until - now_ms) > 0 ? beep_freq : 0;
+    uint32_t f = (int32_t)(click_until - now_ms) > 0 ? beep_freq : renew_tone(now_ms);
     if (!connected) {
         set_led(0, 0, 0);
     } else if (a && a->kind == 'd') {
-        set_led(0, 255, 0);
+        bool on = (now_ms / 500) % 2 == 0;  // "pronto": verde piscando
+        set_led(0, on ? 255 : 0, 0);
     } else if (a) {
         set_led(255, 80, 0);
-    } else if (s.now_state == 'w') {
-        float x = (1.0f - cosf(2.0f * (float)M_PI * (now_ms % 3000) / 3000.0f)) / 2.0f;
-        set_led(0, 0, (uint8_t)(40 * x));
     } else {
-        set_led(0, 0, 0);
+        // parado: cor do limite (azul / amarelo / vermelho) fraquinha;
+        // trabalhando: a mesma cor "respirando"
+        uint8_t r, g, b;
+        limit_color(s.h5, s.wk, r, g, b);
+        float k = 0.12f;
+        if (s.now_state == 'w') {
+            float x = (1.0f - cosf(2.0f * (float)M_PI * (now_ms % 3000) / 3000.0f)) / 2.0f;
+            k = 0.04f + 0.2f * x;
+        }
+        set_led((uint8_t)(r * k), (uint8_t)(g * k), (uint8_t)(b * k));
     }
     set_tone(muted ? 0 : f);
 }

@@ -53,3 +53,10 @@ def test_usage_no_login_flag_and_pace_warn():
     assert "nl" not in json.loads(usage_msg(1, 2, 3, 4))
     assert json.loads(pace_msg("a", "b", "c", warn=True))["warn"] is True
     assert "warn" not in json.loads(pace_msg("a", "b", "c"))
+
+
+def test_accounts_and_renew_msgs():
+    from miniclaude.protocol import accounts_msg, renew_msg
+    assert json.loads(accounts_msg([("1", "ana")], "1")) == {
+        "t": "accts", "items": [{"id": "1", "n": "ana"}], "a": "1"}
+    assert json.loads(renew_msg("5h")) == {"t": "renew", "w": "5h"}

@@ -37,10 +37,11 @@ uint8_t setting_sanitize(uint8_t id, int value);
 
 class SettingsMenu {
 public:
-    // Página principal: as opções, depois "Extras" e "Voltar".
-    static constexpr uint8_t EXTRAS = SET_COUNT;
-    static constexpr uint8_t BACK = SET_COUNT + 1;
-    static constexpr uint8_t ITEMS = SET_COUNT + 2;
+    // Página principal: as opções, depois "Conta", "Extras" e "Voltar".
+    static constexpr uint8_t ACCOUNT = SET_COUNT;
+    static constexpr uint8_t EXTRAS = SET_COUNT + 1;
+    static constexpr uint8_t BACK = SET_COUNT + 2;
+    static constexpr uint8_t ITEMS = SET_COUNT + 3;
     // Página Extras: o jogo e "Voltar".
     static constexpr uint8_t EXTRA_GAME = 0;
     static constexpr uint8_t EXTRA_BACK = 1;
@@ -49,7 +50,7 @@ public:
 
     enum class Mode : uint8_t { Closed, List, Edit };
     enum class Page : uint8_t { Main, Extras };
-    enum class Action : uint8_t { None, Saved, Exit, Game };
+    enum class Action : uint8_t { None, Saved, Exit, Game, Account };
 
     void open(uint32_t now_ms);
     void close() { mode_ = Mode::Closed; }
@@ -60,6 +61,9 @@ public:
     // Fecha sozinho depois de TIMEOUT_MS sem botão. Devolve true se fechou agora.
     bool update(uint32_t now_ms);
     void touch(uint32_t now_ms) { last_ms_ = now_ms; }  // jogando: não fecha
+    // Contas vindas do PC: quantas e qual está ativa (-1 = nenhuma). Em "Conta", o clique
+    // passa pela lista e segurar devolve Action::Account com a escolhida em draft().
+    void set_accounts(uint8_t count, int8_t active) { nacct_ = count; acct_active_ = active; }
 
     bool is_open() const { return mode_ != Mode::Closed; }
     Mode mode() const { return mode_; }
@@ -75,6 +79,8 @@ private:
     Mode mode_ = Mode::Closed;
     Page page_ = Page::Main;
     uint8_t cursor_ = 0;
+    uint8_t nacct_ = 0;
+    int8_t acct_active_ = -1;
     uint8_t draft_ = 0;
     uint32_t last_ms_ = 0;
 };

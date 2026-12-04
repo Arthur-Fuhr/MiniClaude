@@ -92,3 +92,13 @@ def test_start_login_for_default_profile_keeps_environment(tmp_path):
     account.start_login(p, which=lambda n: "claude", popen=lambda args, **k: calls.append(k),
                         environ={"PATH": "x"})
     assert "CLAUDE_CONFIG_DIR" not in calls[0]["env"]
+
+
+def test_short_name_for_device(tmp_path):
+    p = Profile("2", tmp_path / "c2", tmp_path / "c2" / ".claude.json")
+    assert account.short_name(p) == "Conta 2"                  # sem login
+    write_login(p.claude_dir, email="arthur.fuhr.muito.longo@gmail.com")
+    assert account.short_name(p) == "arthur.fuhr."             # parte antes do @, 12 letras
+    q = Profile("3", tmp_path / "c3", tmp_path / "c3" / ".claude.json")
+    write_login(q.claude_dir, email="ana@x.com")
+    assert account.short_name(q) == "ana"

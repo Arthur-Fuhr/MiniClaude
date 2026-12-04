@@ -71,3 +71,10 @@ int marquee_offset(uint32_t now_ms, int text_w, int avail_w) {
     t -= MARQUEE_PAUSE_MS;
     return t >= walk ? (int)over : (int)(t / MARQUEE_MS_PER_PX);
 }
+
+void limit_color(int16_t h5, int16_t wk, uint8_t& r, uint8_t& g, uint8_t& b) {
+    int16_t m = h5 > wk ? h5 : wk;
+    if (m >= 90) { r = 255; g = 0; b = 0; }
+    else if (m >= 75) { r = 255; g = 150; b = 0; }
+    else { r = 0; g = 0; b = 255; }
+}

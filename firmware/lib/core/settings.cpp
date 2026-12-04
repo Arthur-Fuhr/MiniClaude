@@ -49,6 +49,7 @@ uint8_t setting_sanitize(uint8_t id, int value) {
 
 const char* SettingsMenu::item_label(uint8_t i) const {
     if (page_ == Page::Extras) return i == EXTRA_GAME ? "Jogo do pulo" : "Voltar";
+    if (i == ACCOUNT) return "Conta";
     if (i == EXTRAS) return "Extras";
     if (i == BACK) return "Voltar";
     return setting_label(i);
@@ -66,7 +67,8 @@ SettingsMenu::Action SettingsMenu::click(uint32_t now_ms) {
     if (mode_ == Mode::List) {
         cursor_ = (uint8_t)((cursor_ + 1) % item_count());
     } else if (mode_ == Mode::Edit) {
-        draft_ = (uint8_t)((draft_ + 1) % setting_options(cursor_));
+        uint8_t n = cursor_ == ACCOUNT && page_ == Page::Main ? nacct_ : setting_options(cursor_);
+        if (n) draft_ = (uint8_t)((draft_ + 1) % n);
     }
     return Action::None;
 }
@@ -82,6 +84,12 @@ SettingsMenu::Action SettingsMenu::hold(Settings& s, uint32_t now_ms) {
             mode_ = Mode::Closed;
             return Action::Exit;
         }
+        if (cursor_ == ACCOUNT) {
+            if (nacct_ == 0) return Action::None;  // PC ainda não mandou as contas
+            draft_ = acct_active_ >= 0 && acct_active_ < nacct_ ? (uint8_t)acct_active_ : 0;
+            mode_ = Mode::Edit;
+            return Action::None;
+        }
         if (cursor_ == EXTRAS) {
             page_ = Page::Extras;
             cursor_ = 0;
@@ -89,6 +97,9 @@ SettingsMenu::Action SettingsMenu::hold(Settings& s, uint32_t now_ms) {
         }
         draft_ = s.v[cursor_];
         mode_ = Mode::Edit;
+    } else if (mode_ == Mode::Edit && cursor_ == ACCOUNT) {
+        mode_ = Mode::List;
+        return Action::Account;
     } else if (mode_ == Mode::Edit) {
         s.v[cursor_] = draft_;
         mode_ = Mode::List;

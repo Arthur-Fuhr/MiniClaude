@@ -595,6 +595,71 @@ void test_marquee_offset() {
     TEST_ASSERT_EQUAL(0, marquee_offset(period, 100, 60));  // recomeça do início
 }
 
+// ---------- LED do limite ----------
+void test_limit_color_bands() {
+    uint8_t r, g, b;
+    limit_color(-1, -1, r, g, b);                          // sem número: azul
+    TEST_ASSERT_TRUE(b > 0 && r == 0 && g == 0);
+    limit_color(40, 74, r, g, b);                          // tranquilo: azul
+    TEST_ASSERT_TRUE(b > 0 && r == 0 && g == 0);
+    limit_color(75, 10, r, g, b);                          // perto: amarelo (sem azul)
+    TEST_ASSERT_TRUE(r > 0 && g > 0 && b == 0);
+    limit_color(10, 89, r, g, b);                          // o maior dos dois manda
+    TEST_ASSERT_TRUE(r > 0 && g > 0 && b == 0);
+    limit_color(90, 10, r, g, b);                          // no limite: vermelho
+    TEST_ASSERT_TRUE(r > 0 && g == 0 && b == 0);
+    limit_color(-1, 100, r, g, b);
+    TEST_ASSERT_TRUE(r > 0 && g == 0 && b == 0);
+}
+
+// ---------- renovou / contas vindas do PC ----------
+void test_renew_and_accounts_messages() {
+    DeviceState s;
+    TEST_ASSERT_EQUAL(0, s.renew_count);
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"renew\",\"w\":\"5h\"}", 1));
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"renew\",\"w\":\"wk\"}", 2));
+    TEST_ASSERT_EQUAL(2, s.renew_count);
+    TEST_ASSERT_EQUAL(0, s.nacct);
+    TEST_ASSERT_EQUAL(-1, s.acct_active);
+    s.apply("{\"t\":\"accts\",\"items\":[{\"id\":\"1\",\"n\":\"ana\"},{\"id\":\"2\",\"n\":\"um.nome.bem.comprido\"}],\"a\":\"2\"}", 3);
+    TEST_ASSERT_EQUAL(2, s.nacct);
+    TEST_ASSERT_EQUAL(1, s.acct_active);
+    TEST_ASSERT_EQUAL_STRING("ana", s.acct[0].n);
+    TEST_ASSERT_EQUAL_STRING("2", s.acct[1].id);
+    TEST_ASSERT_EQUAL_STRING("um.nome.bem.", s.acct[1].n);    // corta em 12
+    s.apply("{\"t\":\"accts\",\"items\":[{\"id\":\"1\",\"n\":\"ana\"}],\"a\":null}", 4);
+    TEST_ASSERT_EQUAL(1, s.nacct);
+    TEST_ASSERT_EQUAL(-1, s.acct_active);                  // desconectada
+}
+
+void test_menu_account_item() {
+    SettingsMenu m;
+    Settings s;
+    m.open(0);
+    TEST_ASSERT_EQUAL_STRING("Conta", m.item_label(SettingsMenu::ACCOUNT));
+    TEST_ASSERT_FALSE(m.item_is_setting(SettingsMenu::ACCOUNT));
+    while (m.cursor() != SettingsMenu::ACCOUNT) m.click(1);
+    m.set_accounts(0, -1);
+    TEST_ASSERT_TRUE(m.hold(s, 2) == SettingsMenu::Action::None);  // sem contas: não entra
+    TEST_ASSERT_TRUE(m.mode() == SettingsMenu::Mode::List);
+    m.set_accounts(3, 1);
+    m.hold(s, 3);
+    TEST_ASSERT_TRUE(m.mode() == SettingsMenu::Mode::Edit);
+    TEST_ASSERT_EQUAL(1, m.draft());                       // começa na ativa
+    m.click(4);
+    TEST_ASSERT_EQUAL(2, m.draft());
+    m.click(5);
+    TEST_ASSERT_EQUAL(0, m.draft());                       // dá a volta
+    Settings before = s;
+    TEST_ASSERT_TRUE(m.hold(s, 6) == SettingsMenu::Action::Account);
+    TEST_ASSERT_EQUAL(0, m.draft());                       // conta escolhida
+    TEST_ASSERT_EQUAL_MEMORY(before.v, s.v, SET_COUNT);    // não mexe nas opções
+    TEST_ASSERT_TRUE(m.mode() == SettingsMenu::Mode::List);
+    m.set_accounts(2, -1);                                 // nenhuma ativa: começa na 1ª
+    m.hold(s, 7);
+    TEST_ASSERT_EQUAL(0, m.draft());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -644,5 +709,8 @@ int main() {
     RUN_TEST(test_game_spawns_and_speeds_up);
     RUN_TEST(test_game_is_beatable);
     RUN_TEST(test_marquee_offset);
+    RUN_TEST(test_limit_color_bands);
+    RUN_TEST(test_renew_and_accounts_messages);
+    RUN_TEST(test_menu_account_item);
     return UNITY_END();
 }

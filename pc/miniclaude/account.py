@@ -92,6 +92,12 @@ def label(p: Profile) -> str:
     return f"Conta {p.id} — {e}" if e else f"Conta {p.id}"
 
 
+def short_name(p: Profile) -> str:
+    """Nome curto pro aparelho (cabe na linha do menu): parte do e-mail antes do @."""
+    e = email(p) if has_login(p.claude_dir) else None
+    return e.split("@", 1)[0][:12] if e else f"Conta {p.id}"
+
+
 def has_cli(which=shutil.which) -> bool:
     return which("claude") is not None
 

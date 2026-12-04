@@ -34,6 +34,7 @@ static bool playing = false;
 static uint32_t game_last = 0;
 static uint32_t best = 0;         // recorde (salvo na NVS)
 static DoneTimeout done_timeout;  // "Pronto some" sozinho
+static uint8_t renew_seen = 0;    // último "renew" do PC que já bipou
 
 // Aplica as configurações no hardware (som, luz, brilho).
 static void apply_settings() {
@@ -78,6 +79,7 @@ void loop() {
     if (booting) idle.touch(now);
 
     ButtonEvent ev = button.update(now, digitalRead(PIN_BUTTON) == LOW);
+    menu.set_accounts(state.nacct, state.acct_active);
     if (playing && ev != ButtonEvent::None) {
         // Jogando: clique pula (ou recomeça), segurar volta pro menu Extras.
         idle.touch(now);
@@ -99,6 +101,11 @@ void loop() {
         if (a == SettingsMenu::Action::Saved) {
             settings_save(cfg);
             apply_settings();
+        } else if (a == SettingsMenu::Action::Account) {
+            // pede ao PC pra trocar (igual ao "Trocar conta" da bandeja); só id, nunca token
+            const DeviceState::Account& x = state.acct[menu.draft()];
+            Serial.printf("{\"t\":\"use_acct\",\"id\":\"%s\"}\n", x.id);
+            state.acct_active = (int8_t)menu.draft();  // mostra já; o PC confirma em seguida
         } else if (a == SettingsMenu::Action::Game) {
             playing = true;
             game.reset(esp_random());
@@ -155,6 +162,12 @@ void loop() {
     }
     menu.update(now);  // 1 min sem botão: fecha sem salvar
     asleep = !booting && !menu.is_open() && idle.update(state, now, cfg.sleep_after_ms());
+
+    // Limite renovou: bip (só mensagens novas do PC; nada é repetido ao reconectar)
+    if (state.renew_count != renew_seen) {
+        renew_seen = state.renew_count;
+        if (!booting) feedback_renew(now);
+    }
 
     // "Pronto some": tira o alerta "pronto" da frente depois do tempo escolhido
     if (done_timeout.due(state, now, cfg.done_timeout_ms()) && alert_visible(state, now, booting)) {
