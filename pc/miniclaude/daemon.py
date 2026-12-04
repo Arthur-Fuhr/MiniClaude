@@ -144,7 +144,7 @@ class Daemon:
             if lim.reset_5h_at is not None:  # conta pelo relógio entre uma consulta e outra
                 rst = max(0, int(lim.reset_5h_at - self.wall()))
         self.link.send(usage_msg(lim.h5 if lim else None, lim.wk if lim else None,
-                                 self.tally.tokens_on(self.today()), rst))
+                                 self.tally.tokens_on(self.today()), rst, nl=self._no_login))
         local = datetime.now().astimezone()
         self.link.send(time_msg(int(local.timestamp()), int(local.utcoffset().total_seconds())))
         try:
@@ -168,7 +168,8 @@ class Daemon:
             m = now_msg(state, n=cur["n"], act=act, since=int(wall - cur["since"]))
         self._now_msg = m
         self.link.send(m)
-        self.link.send(pace_msg(*self.pace.lines(wall, self._limits, no_login=self._no_login)))
+        self.link.send(pace_msg(*self.pace.lines(wall, self._limits, no_login=self._no_login),
+                                warn=self.pace.warn(wall, self._limits)))
 
     def _clear_answered_permissions(self) -> None:
         """O usuário aprovou/negou no app: a sessão voltou a escrever no transcript."""

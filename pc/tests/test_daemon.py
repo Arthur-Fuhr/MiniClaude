@@ -314,3 +314,9 @@ def test_no_login_message_only_without_token():
     d, _ = make(token=None)
     d.tick(now=0)
     assert [m for m in d.link.sent if m["t"] == "pace"][-1]["l2"] == "sem login do Claude"
+
+
+def test_usage_carries_no_login_flag():
+    d, _ = make(token=None)
+    d.tick(now=0)
+    assert [m for m in d.link.sent if m["t"] == "usage"][-1]["nl"] is True

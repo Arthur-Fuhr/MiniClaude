@@ -85,3 +85,15 @@ def test_tiny_rate_without_reset_does_not_crash():
     p.add(T0, a)
     p.add(T0 + 600, b)
     assert p.lines(T0 + 600, b)[1] == "Nao bate ate o reset"
+
+
+def test_warn_only_when_hit_is_close():
+    p = PaceTracker(tz=BRT)
+    p.add(T0, lim(80))
+    p.add(T0 + 600, lim(90))            # +60%/h → bate em 10 min
+    assert p.warn(T0 + 600, lim(90)) is True
+    q = PaceTracker(tz=BRT)
+    q.add(T0, lim(20))
+    q.add(T0 + 600, lim(25))            # bate em 2h30
+    assert q.warn(T0 + 600, lim(25)) is False
+    assert PaceTracker(tz=BRT).warn(T0, None) is False
