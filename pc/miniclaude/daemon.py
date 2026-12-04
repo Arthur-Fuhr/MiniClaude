@@ -118,7 +118,7 @@ class Daemon:
                 self._account_request(msg.get("id"))
             elif self.plugins is not None:
                 try:
-                    self.plugins.on_device(msg)  # ex.: "media" (app Musica) e "dc" (app Discord)
+                    self.plugins.on_device(msg)  # "media" (Musica), "dc" (Discord), "mon" (Monitor)
                 except Exception:
                     log.exception("erro no comando do aparelho pro plugin")
 

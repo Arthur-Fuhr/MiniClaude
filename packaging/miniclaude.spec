@@ -12,6 +12,7 @@ tray = Analysis([os.path.join(HERE, "entry_tray.py")], pathex=[PC],
                                "miniclaude.plugin_cli", "miniclaude.plugins_window",
                                "miniclaude.plugins.cs2", "miniclaude.plugins.music",
                                "miniclaude.plugins.discord",
+                               "miniclaude.plugins.monitor", "psutil", "pynvml",
                                "winrt.windows.media.control", "winrt.windows.foundation",
                                "winrt.windows.foundation.collections", "winrt.system"])
 hook = Analysis([os.path.join(HERE, "entry_hook.py")], pathex=[PC],

@@ -47,7 +47,11 @@ DISCORD = PluginInfo("discord", "Discord",
                      "2 cliques = surdo; LED vermelho com o mudo ligado). Usa o RPC oficial do "
                      "Discord com um app seu do Developer Portal: nada de token da conta.",
                      optional=True)
-PLUGINS = [CLAUDE, CS2, MUSIC, DISCORD]
+MONITOR = PluginInfo("monitor", "Monitor do PC",
+                     "Uso de CPU, GPU e RAM, temperaturas e um gráfico do último minuto, pra "
+                     "deixar do lado enquanto joga ou compila. Só lê enquanto o app está aberto "
+                     "no aparelho.", optional=True)
+PLUGINS = [CLAUDE, CS2, MUSIC, DISCORD, MONITOR]
 
 
 def find(pid: str) -> PluginInfo | None:
@@ -91,6 +95,11 @@ def status(cfg: dict, pid: str) -> tuple[bool, str]:
         return False, "Clique em Instalar pra ver a música no aparelho."
     if pid == "discord":
         return _discord_status(cfg)
+    if pid == "monitor":
+        if not is_installed(cfg, "monitor"):
+            return False, "Clique em Instalar e abra o app Monitor no aparelho."
+        return True, ("Ligado ✓  Temperatura da CPU só com o LibreHardwareMonitor aberto "
+                      "(servidor web na porta 8085).")
     if pid != "cs2":
         return False, ""
     d = cs2_cfg_dir(cfg)
@@ -228,7 +237,7 @@ class PluginHost:
 
     def __init__(self, cfg: dict, clock=time.monotonic, gsi_port: int = cs2_paths.GSI_PORT,
                  music_backend=None, music_poll_s: float | None = None,
-                 start_threads: bool = True):
+                 start_threads: bool = True, monitor_factory=None):
         self.cfg = cfg
         self.start_threads = start_threads
         self._discord = None
@@ -241,6 +250,11 @@ class PluginHost:
         self._music_poll_s = music_poll_s
         self._music = None  # MusicWatcher rodando
         self._changed = threading.Event()  # algum plugin tem novidade pro aparelho
+        self._monitor_factory = monitor_factory
+        self._monitor = None
+        self._mon_stop: threading.Event | None = None
+        self._mon_pending: bytes | None = None
+        self._mon_lock = threading.Lock()
 
     def apply(self) -> None:
         """Acompanha o que está instalado agora (chamar depois de instalar/remover)."""
@@ -265,6 +279,11 @@ class PluginHost:
         elif not want_dc and self._discord is not None:
             self._discord.stop()
             self._discord = None
+        want_mon = is_installed(self.cfg, "monitor")
+        if want_mon and self._monitor is None:
+            self._start_monitor()
+        elif not want_mon and self._monitor is not None:
+            self._stop_monitor()
 
     def _start_music(self) -> None:
         from .music import POLL_S, MusicState, MusicWatcher, WindowsMedia
@@ -278,6 +297,46 @@ class PluginHost:
         w.start()
         self._music = w
         log.info("Música: lendo o que toca no PC")
+
+    # ---------- Monitor do PC ----------
+
+    def _start_monitor(self) -> None:
+        factory = self._monitor_factory
+        if factory is None:
+            from .monitor import Monitor as factory
+        try:
+            self._monitor = factory()
+        except Exception:
+            log.exception("Monitor: não deu pra começar (psutil faltando?)")
+            return
+        stop = self._mon_stop = threading.Event()
+
+        def loop():  # thread própria: ler a GPU/LibreHardwareMonitor não atrasa a bomba do CS2
+            while not stop.wait(0.25):
+                try:
+                    self.monitor_step(self.clock())
+                except Exception:
+                    log.exception("Monitor: erro lendo o PC")
+
+        threading.Thread(target=loop, name="monitor", daemon=True).start()
+
+    def _stop_monitor(self) -> None:
+        if self._mon_stop is not None:
+            self._mon_stop.set()
+        self._mon_stop = None
+        self._monitor = None
+        with self._mon_lock:
+            self._mon_pending = None
+
+    def monitor_step(self, now: float) -> None:
+        """Lê o PC se o app Monitor está aberto no aparelho (a thread chama a cada 0,25 s)."""
+        m = self._monitor
+        if m is None:
+            return
+        out = m.step(now)
+        if out is not None:
+            with self._mon_lock:
+                self._mon_pending = out
 
     def _start_cs2(self) -> None:
         from .cs2 import Cs2State, start_gsi_server
@@ -301,6 +360,7 @@ class PluginHost:
         if self._discord is not None:
             self._discord.stop()
             self._discord = None
+        self._stop_monitor()
         if self._cs2_server is not None:
             self._cs2_server.shutdown()
             self._cs2_server.server_close()
@@ -316,9 +376,11 @@ class PluginHost:
 
     def on_device(self, msg: dict) -> None:
         """Comando do aparelho pra um plugin. Música: {"t":"media","a":"toggle"|"next"|"prev"};
-        Discord: {"t":"dc","a":"mute"|"deaf"}."""
+        Discord: {"t":"dc","a":"mute"|"deaf"}; Monitor: {"t":"mon","on":0|1} (app aberto)."""
         if msg.get("t") == "media" and self._music is not None:
             self._music.command(msg.get("a"))
+        elif msg.get("t") == "mon" and self._monitor is not None:
+            self._monitor.on_device(msg, self.clock())
         elif msg.get("t") == "dc" and self._discord is not None:
             a = msg.get("a")
             if a in ("mute", "deaf"):
@@ -346,4 +408,8 @@ class PluginHost:
         dc = self._discord
         if dc is not None and (dc.state.take_changed() or heartbeat):
             out.append(dc.state.message())
+        with self._mon_lock:
+            if self._mon_pending is not None:
+                out.append(self._mon_pending)
+                self._mon_pending = None
         return out
