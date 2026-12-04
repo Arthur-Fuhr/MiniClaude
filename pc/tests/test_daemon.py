@@ -11,6 +11,7 @@ class FakeLink:
         self.incoming = []
         self.just = True
         self.ok = True
+        self.connected = True
 
     def send(self, data):
         if self.ok:
@@ -180,3 +181,26 @@ def test_done_alert_not_cleared_by_activity():
     d.link.sent.clear()
     d.tick(now=5)
     assert "clear" not in types(d.link)
+
+
+# ---- Fase 2: status e troca de login ----
+def test_status_reflects_limits_and_connection():
+    d, _ = make()
+    d.tick(now=0)
+    assert d.status() == {"connected": True, "h5": 78, "wk": 31, "tok": 1234}
+    d.link.connected = False
+    assert d.status()["connected"] is False
+
+
+def test_status_before_any_tick():
+    d, _ = make()
+    assert d.status() == {"connected": True, "h5": None, "wk": None, "tok": 1234}
+
+
+def test_set_token_getter_forces_next_fetch():
+    d, calls = make(token=None)
+    d.tick(now=0)
+    assert calls == []
+    d.set_token_getter(lambda: "novo")
+    d.tick(now=1)
+    assert calls == ["novo"]

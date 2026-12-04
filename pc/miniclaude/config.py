@@ -1,14 +1,16 @@
-"""Configuração local (pc/config.toml)."""
+"""Configuração local (%APPDATA%\\MiniClaude\\config.toml)."""
 from __future__ import annotations
 
 import tomllib
 from pathlib import Path
 
-DEFAULT_PATH = Path(__file__).resolve().parent.parent / "config.toml"
-DEFAULTS = {"port": "", "account_connected": False}
+from . import paths
+
+DEFAULTS = {"port": "", "account_connected": False, "account_asked": False}
 
 
-def load_config(path: Path = DEFAULT_PATH) -> dict:
+def load_config(path: Path | None = None) -> dict:
+    path = path or paths.config_path()
     cfg = dict(DEFAULTS)
     try:
         with open(path, "rb") as f:
@@ -17,12 +19,16 @@ def load_config(path: Path = DEFAULT_PATH) -> dict:
         return cfg
     if isinstance(data.get("port"), str):
         cfg["port"] = data["port"]
-    if isinstance(data.get("account_connected"), bool):
-        cfg["account_connected"] = data["account_connected"]
+    for key in ("account_connected", "account_asked"):
+        if isinstance(data.get(key), bool):
+            cfg[key] = data[key]
     return cfg
 
 
-def save_config(path: Path, cfg: dict) -> None:
+def save_config(path: Path | None, cfg: dict) -> None:
+    path = path or paths.config_path()
     port = str(cfg.get("port", "")).replace("\\", "\\\\").replace('"', '\\"')
-    connected = "true" if cfg.get("account_connected") else "false"
-    Path(path).write_text(f'port = "{port}"\naccount_connected = {connected}\n', encoding="utf-8")
+    lines = [f'port = "{port}"']
+    for key in ("account_connected", "account_asked"):
+        lines.append(f"{key} = {'true' if cfg.get(key) else 'false'}")
+    Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")

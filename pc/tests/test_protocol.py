@@ -14,8 +14,8 @@ def test_usage_msg_values():
 
 
 def test_alert_msg_truncates_project():
-    m = json.loads(alert_msg("done", "UmProjetoComNomeMuitoLongo", "abcdef12"))
-    assert m == {"t": "alert", "kind": "done", "proj": "UmProjetoComNome", "sid": "abcdef12"}
+    m = json.loads(alert_msg("done", "UmProjetoComNomeMuitoLongoMesmo!", "abcdef12"))
+    assert m == {"t": "alert", "kind": "done", "proj": "UmProjetoComNomeMuitoLon", "sid": "abcdef12"}
 
 
 def test_alert_msg_truncates_sid_to_8():

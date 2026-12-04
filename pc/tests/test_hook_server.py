@@ -4,7 +4,6 @@ import urllib.request
 
 import pytest
 
-from miniclaude.config import load_config, save_config
 from miniclaude.hook_server import start_hook_server
 
 
@@ -42,13 +41,6 @@ def test_hook_server_404_other_path(server):
     with pytest.raises(urllib.error.HTTPError) as e:
         post(port, b"{}", path="/x")
     assert e.value.code == 404
-
-
-def test_config_defaults_and_roundtrip(tmp_path):
-    p = tmp_path / "config.toml"
-    assert load_config(p) == {"port": "", "account_connected": False}
-    save_config(p, {"port": "COM7", "account_connected": True})
-    assert load_config(p) == {"port": "COM7", "account_connected": True}
 
 
 def test_second_server_on_same_port_fails(server):

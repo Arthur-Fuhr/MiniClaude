@@ -52,6 +52,7 @@ void loop() {
 
     switch (button.update(now, digitalRead(PIN_BUTTON) == LOW)) {
         case ButtonEvent::Short:
+            feedback_click(now);
             if (state.current()) {
                 state.ack();
                 Serial.println("{\"t\":\"ack\"}");
@@ -59,6 +60,7 @@ void loop() {
             // sem alerta: próxima tela (só existe a de Uso nesta fase)
             break;
         case ButtonEvent::Long:
+            feedback_click(now);
             muted = !muted;
             muted_at = now;
             break;
@@ -71,6 +73,6 @@ void loop() {
 
     if (now - last_draw >= 50) {
         last_draw = now;
-        ui_draw(oled, state, now, muted, (now / 500) % 2 == 1);
+        ui_draw(oled, state, now, muted, (now / 500) % 2 == 1);  // a ui só pisca o alerta de espera
     }
 }

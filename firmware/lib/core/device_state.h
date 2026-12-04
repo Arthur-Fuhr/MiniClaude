@@ -3,7 +3,7 @@
 
 struct Alert {
     char kind;      // 'd' = pronto, 'w' = esperando você
-    char proj[17];
+    char proj[25];
     char sid[9];
 };
 

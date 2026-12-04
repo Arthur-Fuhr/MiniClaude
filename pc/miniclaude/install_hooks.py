@@ -5,6 +5,7 @@ Preserva tudo o que já existe e faz backup antes de escrever.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from datetime import datetime
@@ -12,11 +13,12 @@ from pathlib import Path
 
 EVENTS = ("UserPromptSubmit", "Stop", "Notification")
 MARKER = "miniclaude.hook"
+MARKERS = ("miniclaude.hook", "miniclaude-hook")  # dev (python -m) e exe instalado
 SETTINGS = Path.home() / ".claude" / "settings.json"
 
 
 def _is_ours(entry: dict) -> bool:
-    return any(MARKER in str(h.get("command", "")) for h in entry.get("hooks", []))
+    return any(m in str(h.get("command", "")) for h in entry.get("hooks", []) for m in MARKERS)
 
 
 def unmerge_hooks(settings: dict) -> dict:
@@ -64,17 +66,25 @@ def uninstall(path: Path) -> None:
     _write(path, unmerge_hooks(_read(path)))
 
 
-def hook_command(python_exe: str) -> str:
-    # -P: não põe a pasta da sessão no import path (um repo com miniclaude/hook.py não roda código aqui)
-    return f'"{python_exe}" -P -m {MARKER}'
+def hook_command(exe: str, frozen: bool = False) -> str:
+    if frozen:
+        # instalado: o gancho é o miniclaude-hook.exe ao lado do MiniClaude.exe
+        return '"' + os.path.join(os.path.dirname(exe), "miniclaude-hook.exe") + '"'
+    # dev: -P não põe a pasta da sessão no import path (um repo com miniclaude/hook.py não roda código aqui)
+    return f'"{exe}" -P -m {MARKER}'
 
 
-def main() -> int:
-    if "--uninstall" in sys.argv:
+def install_current() -> None:
+    install(SETTINGS, hook_command(sys.executable, frozen=getattr(sys, "frozen", False)))
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if "--uninstall" in argv:
         uninstall(SETTINGS)
         print(f"Ganchos do MiniClaude removidos de {SETTINGS}")
     else:
-        install(SETTINGS, hook_command(sys.executable))
+        install_current()
         print(f"Ganchos do MiniClaude instalados em {SETTINGS} (backup criado)")
     return 0
 

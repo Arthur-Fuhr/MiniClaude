@@ -14,26 +14,42 @@ cd firmware
 pio run -t upload
 ```
 
-## Programa do PC (Fase 1: pelo terminal)
+## Programa do PC
+
+### Jeito fácil: instalador
+
+1. Gere o instalador: `powershell -ExecutionPolicy Bypass -File packaging\build.ps1` (precisa de `pip install -e "pc[build]"` e do Inno Setup 6).
+2. Abra `packaging\Output\MiniClaude-Setup.exe` **pelo Explorador de Arquivos** (não pelo terminal do app do Claude, que tem uma pasta AppData virtual). Não precisa de administrador.
+3. Ele instala em `%LOCALAPPDATA%\Programs\MiniClaude`, liga os ganchos do Claude Code, liga "Iniciar com o Windows" e abre o ícone na bandeja.
+4. Na primeira vez que o aparelho é plugado aparece a janela **Conectar à sua conta do Claude?**. Se ainda não houver login, ela abre `claude auth login`.
+
+Configuração e log ficam em `%APPDATA%\MiniClaude`. Para remover: Configurações do Windows → Aplicativos → MiniClaude (remove ganchos e início automático também).
+
+### Pelo terminal (desenvolvimento)
 
 ```powershell
 pip install -e pc
-python -m miniclaude.install_hooks      # liga os avisos do Claude Code (faz backup do settings.json)
-python -m miniclaude --connect-account  # pergunta se pode usar seu login do Claude pro limite do plano
-python -m miniclaude                    # deixa rodando
+python -m miniclaude install-hooks      # liga os avisos do Claude Code (faz backup do settings.json)
+python -m miniclaude run --connect-account  # pergunta se pode usar seu login do Claude pro limite do plano
+python -m miniclaude run                # deixa rodando
 ```
 
-- Testar só o aparelho, sem o Claude: `python -m miniclaude.fake_sender`.
-- Remover os ganchos: `python -m miniclaude.install_hooks --uninstall`.
+- Testar só o aparelho, sem o Claude: `python -m miniclaude fake-sender`.
+- Remover os ganchos: `python -m miniclaude install-hooks --uninstall`.
 
 ## Botão
 
-- **Clique**: confirma o alerta (ou troca de tela).
-- **Segurar 1,5 s**: silencia o apito por 1 hora (a tela continua piscando).
+- **Clique**: confirma o alerta (ou troca de tela), com um bipe curto. É o único som do aparelho.
+- **Segurar 1,5 s**: silencia o bipe do clique por 1 hora.
+
+## Alertas
+
+- **Pronto**: LED verde, nome da sessão em cima, bonequinho pulando e PRONTO! grande. Sem som. Some sozinho quando você manda outra mensagem naquela sessão.
+- **Esperando você** (pedido de permissão): LED laranja, tela piscando, sem som. Some quando a sessão volta a trabalhar.
 
 ## Limite do plano (5h / semanal)
 
-Vem de um endpoint **não documentado** da Anthropic e precisa do login OAuth do Claude Code em `~/.claude/.credentials.json`. O app desktop guarda o login dele em outro lugar, então sem isso a tela mostra `--%` e o resto funciona normal.
+Vem de um endpoint **não documentado** da Anthropic e usa o login do Claude Code de terminal em `~/.claude/.credentials.json` (o app desktop guarda o dele em outro lugar). O MiniClaude renova esse login sozinho antes de vencer e grava o novo no mesmo arquivo. Sem login, a tela mostra `--%` e o resto funciona normal.
 
 ## Desenvolvimento
 

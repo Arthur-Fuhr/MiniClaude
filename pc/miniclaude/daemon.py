@@ -36,6 +36,16 @@ class Daemon:
         self._now_msg: bytes | None = None
         self._alerts: list[tuple[str, bytes]] = []  # (sid, mensagem), igual à fila do firmware
 
+    def status(self) -> dict:
+        lim = self._limits
+        return {"connected": bool(getattr(self.link, "connected", False)),
+                "h5": lim.h5 if lim else None, "wk": lim.wk if lim else None,
+                "tok": self.tally.tokens_on(self.today())}
+
+    def set_token_getter(self, fn) -> None:
+        self.token_getter = fn
+        self._next_limits = None  # consulta de novo no próximo ciclo
+
     # chamado pela thread do servidor HTTP
     def on_hook_event(self, event: dict) -> None:
         with self._lock:
@@ -122,21 +132,35 @@ class Daemon:
             self._alerts = [a for a in self._alerts if a[0] != d["sid"][:SID_LEN]]
 
 
+def build_daemon(cfg: dict, claude_dir):
+    """Monta o Daemon real (USB, transcripts, login) a partir da configuração."""
+    from .claude_data import TokenTally
+    from .serial_link import SerialLink, find_port
+    from .usage_api import TokenStore, fetch_limits
+
+    token_getter = TokenStore(claude_dir).get if cfg["account_connected"] else (lambda: None)
+    if cfg["account_connected"] and not token_getter():
+        log.warning("login do Claude não encontrado: limite do plano vai aparecer como --%")
+    port_finder = (lambda: cfg["port"]) if cfg["port"] else find_port
+    return Daemon(SerialLink(port_finder=port_finder), TokenTally(claude_dir / "projects"),
+                  token_getter, fetch_limits)
+
+
 def main(argv=None) -> int:
     import argparse
     from pathlib import Path
 
-    from .claude_data import TokenTally
-    from .config import DEFAULT_PATH, load_config, save_config
+    from .config import load_config, save_config
     from .hook_server import PORT, start_hook_server
-    from .serial_link import SerialLink, find_port
-    from .usage_api import TokenStore, fetch_limits
 
     ap = argparse.ArgumentParser(prog="miniclaude")
     ap.add_argument("--connect-account", action="store_true")
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--log", help="grava o log neste arquivo (útil com pythonw, que não tem console)")
     args = ap.parse_args(argv)
+    if args.log:
+        from pathlib import Path as _P
+        _P(args.log).parent.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(message)s", datefmt="%H:%M:%S",
                         filename=args.log, encoding="utf-8")
@@ -145,16 +169,10 @@ def main(argv=None) -> int:
     if args.connect_account:
         ans = input("Conectar à sua conta do Claude para ver o limite do plano? [s/N] ")
         cfg["account_connected"] = ans.strip().lower() in ("s", "sim", "y", "yes")
-        save_config(DEFAULT_PATH, cfg)
+        save_config(None, cfg)
 
     claude_dir = Path.home() / ".claude"
-    token_getter = TokenStore(claude_dir).get if cfg["account_connected"] else (lambda: None)
-    if cfg["account_connected"] and not token_getter():
-        log.warning("login do Claude não encontrado: limite do plano vai aparecer como --%")
-
-    port_finder = (lambda: cfg["port"]) if cfg["port"] else find_port
-    d = Daemon(SerialLink(port_finder=port_finder), TokenTally(claude_dir / "projects"),
-               token_getter, fetch_limits)
+    d = build_daemon(cfg, claude_dir)
     try:
         start_hook_server(d.on_hook_event)
     except OSError:
