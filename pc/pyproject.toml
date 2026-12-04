@@ -6,10 +6,11 @@ build-backend = "setuptools.build_meta"
 name = "miniclaude"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["pyserial>=3.5", "tzdata"]
+dependencies = ["pyserial>=3.5", "tzdata", "pystray>=0.19", "Pillow>=10"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+build = ["pyinstaller>=6"]
 
 [tool.setuptools]
 packages = ["miniclaude"]

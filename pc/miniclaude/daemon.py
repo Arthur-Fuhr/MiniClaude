@@ -132,15 +132,26 @@ class Daemon:
             self._alerts = [a for a in self._alerts if a[0] != d["sid"][:SID_LEN]]
 
 
+def build_daemon(cfg: dict, claude_dir):
+    """Monta o Daemon real (USB, transcripts, login) a partir da configuração."""
+    from .claude_data import TokenTally
+    from .serial_link import SerialLink, find_port
+    from .usage_api import TokenStore, fetch_limits
+
+    token_getter = TokenStore(claude_dir).get if cfg["account_connected"] else (lambda: None)
+    if cfg["account_connected"] and not token_getter():
+        log.warning("login do Claude não encontrado: limite do plano vai aparecer como --%")
+    port_finder = (lambda: cfg["port"]) if cfg["port"] else find_port
+    return Daemon(SerialLink(port_finder=port_finder), TokenTally(claude_dir / "projects"),
+                  token_getter, fetch_limits)
+
+
 def main(argv=None) -> int:
     import argparse
     from pathlib import Path
 
-    from .claude_data import TokenTally
     from .config import load_config, save_config
     from .hook_server import PORT, start_hook_server
-    from .serial_link import SerialLink, find_port
-    from .usage_api import TokenStore, fetch_limits
 
     ap = argparse.ArgumentParser(prog="miniclaude")
     ap.add_argument("--connect-account", action="store_true")
@@ -158,13 +169,7 @@ def main(argv=None) -> int:
         save_config(None, cfg)
 
     claude_dir = Path.home() / ".claude"
-    token_getter = TokenStore(claude_dir).get if cfg["account_connected"] else (lambda: None)
-    if cfg["account_connected"] and not token_getter():
-        log.warning("login do Claude não encontrado: limite do plano vai aparecer como --%")
-
-    port_finder = (lambda: cfg["port"]) if cfg["port"] else find_port
-    d = Daemon(SerialLink(port_finder=port_finder), TokenTally(claude_dir / "projects"),
-               token_getter, fetch_limits)
+    d = build_daemon(cfg, claude_dir)
     try:
         start_hook_server(d.on_hook_event)
     except OSError:
