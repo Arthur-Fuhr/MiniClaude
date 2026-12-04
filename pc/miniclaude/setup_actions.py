@@ -33,6 +33,17 @@ def install() -> int:
     return _steps(lambda: autostart.enable(launch_command()), install_hooks.install_current)
 
 
+def remove_plugins() -> None:
+    """Desinstalando o MiniClaude: apaga o que os plugins colocaram fora dele (ex.: o
+    arquivo no CS2). A configuração fica, como o resto da pasta do MiniClaude."""
+    from . import plugins
+    from .config import load_config
+    cfg = load_config()
+    for pid in plugins.enabled_ids(cfg):
+        plugins.uninstall(cfg, pid)
+
+
 def uninstall() -> int:
     # o início com o Windows sai primeiro: se ficasse, o Windows tentaria abrir um exe apagado
-    return _steps(autostart.disable, lambda: install_hooks.uninstall(install_hooks.SETTINGS))
+    return _steps(autostart.disable, lambda: install_hooks.uninstall(install_hooks.SETTINGS),
+                  remove_plugins)

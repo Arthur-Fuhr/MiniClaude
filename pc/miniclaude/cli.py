@@ -12,6 +12,7 @@ HELP = """uso: miniclaude [comando]
   uninstall       remove os ganchos e o início com o Windows
   install-hooks   só os ganchos (--uninstall pra remover)
   fake-sender     manda dados de exemplo pro aparelho
+  plugin          apps opcionais: plugin list | install <id> | uninstall <id>
 """
 
 
@@ -36,6 +37,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd in ("install", "uninstall"):
         from .setup_actions import install, uninstall
         return install() if cmd == "install" else uninstall()
+    if cmd == "plugin":
+        from .plugin_cli import main as pc
+        return pc(rest)
     if cmd == "fake-sender":
         from .fake_sender import main as fs
         return fs(rest)

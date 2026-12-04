@@ -8,7 +8,9 @@ PC = os.path.join(HERE, "..", "pc")
 
 tray = Analysis([os.path.join(HERE, "entry_tray.py")], pathex=[PC],
                 hiddenimports=["pystray._win32", "miniclaude.tray", "miniclaude.setup_actions",
-                               "miniclaude.fake_sender", "miniclaude.install_hooks", "miniclaude.daemon"])
+                               "miniclaude.fake_sender", "miniclaude.install_hooks", "miniclaude.daemon",
+                               "miniclaude.plugin_cli", "miniclaude.plugins_window",
+                               "miniclaude.plugins.cs2"])
 hook = Analysis([os.path.join(HERE, "entry_hook.py")], pathex=[PC],
                 excludes=["tkinter", "PIL", "pystray", "serial"])
 

@@ -13,7 +13,7 @@ dev = ["pytest"]
 build = ["pyinstaller>=6"]
 
 [tool.setuptools]
-packages = ["miniclaude"]
+packages = ["miniclaude", "miniclaude.plugins"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

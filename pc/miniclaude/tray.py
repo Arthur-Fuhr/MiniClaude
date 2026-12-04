@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import account, autostart, paths
+from . import account, autostart, paths, plugins
 from .app_state import apply_answer, should_ask
 from .config import load_config, save_config
 
@@ -50,6 +50,32 @@ def run_tray() -> int:
         _already_running_message()
         return 1
     log.info("MiniClaude (bandeja) rodando")
+
+    host = plugins.PluginHost(cfg)
+    if plugins.heal(cfg):
+        save_config(None, cfg)
+    host.apply()
+    daemon.plugins = host
+    apps_open = threading.Event()
+
+    def apps_changed():
+        save_config(None, cfg)
+        host.apply()
+        daemon._next_beat = None  # manda a lista de apps pro aparelho já
+
+    def apps_flow():
+        try:
+            from .plugins_window import show
+            show(cfg, apps_changed)
+        except Exception:
+            log.exception("erro na janela Apps")
+        finally:
+            apps_open.clear()
+
+    def open_apps(icon=None, item=None):
+        if not apps_open.is_set():
+            apps_open.set()
+            threading.Thread(target=apps_flow, daemon=True).start()
 
     stop = threading.Event()
     asking = threading.Event()
@@ -168,6 +194,7 @@ def run_tray() -> int:
         pystray.MenuItem(lambda i: "Desconectar conta do Claude" if cfg["account_connected"]
                          else "Conectar conta do Claude…", toggle_account),
         pystray.MenuItem("Trocar conta", pystray.Menu(account_items)),
+        pystray.MenuItem("Apps…", open_apps),
         pystray.MenuItem("Iniciar com o Windows", toggle_autostart,
                          checked=lambda i: autostart.is_enabled()),
         pystray.MenuItem("Abrir log", lambda icon, item: os.startfile(paths.log_path())),
@@ -179,7 +206,11 @@ def run_tray() -> int:
     def watcher():
         shown = None
         labels = None
+        rounds = 0
         while not stop.is_set():
+            rounds += 1
+            if rounds % 30 == 0 and plugins.heal(cfg):  # CS2 instalado depois / arquivo sumiu
+                save_config(None, cfg)
             now_labels = [account.label(p) for p in account.profiles()]
             if now_labels != labels:  # o login terminou no navegador: mostra o e-mail no menu
                 if labels is not None:
@@ -199,4 +230,5 @@ def run_tray() -> int:
     threading.Thread(target=watcher, daemon=True).start()
     icon.run()
     stop.set()
+    host.stop()
     return 0

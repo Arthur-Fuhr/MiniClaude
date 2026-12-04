@@ -55,6 +55,8 @@ class Daemon:
         self.accounts = None
         self.on_account_request = None
         self._accts_sent: bytes | None = None
+        # Plugins (apps opcionais, ex.: CS2): a bandeja liga um PluginHost aqui.
+        self.plugins = None
 
     def status(self) -> dict:
         lim = self._limits
@@ -135,7 +137,9 @@ class Daemon:
             if stale or window_over:
                 self._limits = None  # número velho (ou de uma janela de 5h que já acabou): melhor "--%"
 
-        if replay or self._next_beat is None or now >= self._next_beat:
+        beat = replay or self._next_beat is None or now >= self._next_beat
+        self._send_plugins(now, beat)
+        if beat:
             self._next_beat = now + HEARTBEAT_S
             self._clear_answered_permissions()
             self._send_status()
@@ -145,6 +149,17 @@ class Daemon:
                     self.link.send(self._now_msg)
                 for _, m in self._alerts:
                     self.link.send(m)
+
+    def _send_plugins(self, now: float, beat: bool) -> None:
+        if self.plugins is None:
+            return
+        try:
+            if beat:
+                self.link.send(self.plugins.apps_message())
+            for m in self.plugins.messages(now, beat):
+                self.link.send(m)
+        except Exception:
+            log.exception("erro nas mensagens dos plugins")
 
     def _check_renew(self) -> None:
         """A janela de 5h (ou a semana) acabou agora: manda um "renew" (o aparelho bipa)."""

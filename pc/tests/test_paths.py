@@ -20,11 +20,21 @@ def test_app_dir_defaults_to_appdata(tmp_path, monkeypatch):
 def test_config_roundtrip_with_account_asked(tmp_path):
     p = tmp_path / "config.toml"
     assert load_config(p) == {"port": "", "account_connected": False, "account_asked": False,
-                              "active_account": "1"}
+                              "active_account": "1", "plugins": [], "cs2_token": "", "cs2_dir": ""}
     save_config(p, {"port": "COM8", "account_connected": True, "account_asked": True,
                     "active_account": "2"})
     assert load_config(p) == {"port": "COM8", "account_connected": True, "account_asked": True,
-                              "active_account": "2"}
+                              "active_account": "2", "plugins": [], "cs2_token": "", "cs2_dir": ""}
+
+
+def test_config_roundtrip_plugins(tmp_path):
+    p = tmp_path / "config.toml"
+    save_config(p, {"plugins": ["cs2", "x y"], "cs2_token": "abc",
+                    "cs2_dir": r"C:\Jogos\cfg"})
+    cfg = load_config(p)
+    assert cfg["plugins"] == ["cs2"]
+    assert cfg["cs2_token"] == "abc"
+    assert cfg["cs2_dir"] == r"C:\Jogos\cfg"
 
 
 def test_old_config_without_account_asked(tmp_path):
