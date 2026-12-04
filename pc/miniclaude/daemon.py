@@ -127,7 +127,7 @@ def main(argv=None) -> int:
     from pathlib import Path
 
     from .claude_data import TokenTally
-    from .config import DEFAULT_PATH, load_config, save_config
+    from .config import load_config, save_config
     from .hook_server import PORT, start_hook_server
     from .serial_link import SerialLink, find_port
     from .usage_api import TokenStore, fetch_limits
@@ -145,7 +145,7 @@ def main(argv=None) -> int:
     if args.connect_account:
         ans = input("Conectar à sua conta do Claude para ver o limite do plano? [s/N] ")
         cfg["account_connected"] = ans.strip().lower() in ("s", "sim", "y", "yes")
-        save_config(DEFAULT_PATH, cfg)
+        save_config(None, cfg)
 
     claude_dir = Path.home() / ".claude"
     token_getter = TokenStore(claude_dir).get if cfg["account_connected"] else (lambda: None)
