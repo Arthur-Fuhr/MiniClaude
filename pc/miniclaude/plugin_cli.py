@@ -6,6 +6,10 @@ from .config import load_config, save_config
 
 
 def main(argv: list[str]) -> int:
+    import sys
+    for stream in (sys.stdout, sys.stderr):  # console do Windows (cp1252) não tem "✓"
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     cfg = load_config()
     if not argv or argv[0] == "list":
         for p in plugins.PLUGINS:
