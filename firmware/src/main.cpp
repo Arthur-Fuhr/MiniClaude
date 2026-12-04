@@ -62,6 +62,7 @@ void setup() {
     pinMode(PIN_BUTTON, INPUT_PULLUP);
     feedback_begin();
     settings_load(cfg);
+    prefs_load_all();
     apps_visible_update(state.apps_on);
     launcher.set_apps(apps_visible_count(), 0);
     oled.begin();
@@ -88,7 +89,12 @@ void loop() {
 
     const App& app = app_at(launcher.current());
     bool open = launcher.is_open();
-    bool busy = open && app.busy && app.busy();  // menu de config / jogo: o botão é só dele
+    bool prefs_open = app_prefs_is_open();  // ajustes do app por cima dele
+    // menu de config / jogo / ajustes: o botão é só deles
+    bool busy = prefs_open || (open && app.busy && app.busy());
+    // Alertas do Claude só aparecem dentro do app Claude (fora dele: LED ou nada, e o
+    // pontinho no ícone do menu). Assim não atrapalham no jogo.
+    bool alert_here = open && &app == &APP_CLAUDE && alert_visible(state, now, booting);
     ctx.muted = muted || !cfg.sound_on();  // alto-falante com X também com o volume desligado
 
     ButtonEvent ev = button.update(now, digitalRead(PIN_BUTTON) == LOW);
@@ -96,11 +102,23 @@ void loop() {
         idle.touch(now);
         if (booting) {
             // entrando: o botão ainda não faz nada
+        } else if (prefs_open) {
+            app_prefs_button(ev, now);
         } else if (busy) {
-            if (app.button(ctx, ev, now) == AppResult::Exit) launcher.close(now);
+            if (ev != ButtonEvent::VeryLong && app.button(ctx, ev, now) == AppResult::Exit)
+                launcher.close(now);
         } else if (asleep) {
             // primeiro aperto só acorda
-        } else if (alert_visible(state, now, booting)) {
+        } else if (ev == ButtonEvent::VeryLong) {
+            // segurou 3 s (o "segurar" de 1,5 s já abriu ou fechou o app): ajustes do app
+            if (!alert_here && bomb == Cs2Overlay::None && app.prefs) {
+                if (!launcher.is_open()) {
+                    launcher.hold(now);
+                    app.open(ctx, now);
+                }
+                app_prefs_open(app, now);
+            }
+        } else if (alert_here) {
             // alerta na frente: clique = "vi" (tira); segurar = silencia por 1 hora (ou volta o som)
             if (ev == ButtonEvent::Short) {
                 state.ack();
@@ -124,11 +142,17 @@ void loop() {
     if (muted && now - muted_at > MUTE_MS) muted = false;
 
     const App& cur = app_at(launcher.current());
-    if (launcher.is_open() && cur.update && cur.update(ctx, now) == AppResult::Exit) launcher.close(now);
-    busy = launcher.is_open() && cur.busy && cur.busy();
+    if (app_prefs_is_open()) app_prefs_update(now);
+    else if (launcher.is_open() && cur.update && cur.update(ctx, now) == AppResult::Exit)
+        launcher.close(now);
+    busy = app_prefs_is_open() || (launcher.is_open() && cur.busy && cur.busy());
+    bool in_claude = launcher.is_open() && &cur == &APP_CLAUDE;
+    alert_here = in_claude && alert_visible(state, now, booting);
     if (busy) idle.touch(now);  // mexendo nas configurações ou jogando: não dorme
     if (launcher.is_open() && cur.awake && cur.awake(ctx, now)) idle.touch(now);  // ex.: música tocando
-    asleep = !booting && !busy && idle.update(state, now, cfg.sleep_after_ms());
+    // Descanso: o do app da frente (aberto ou no menu); quem não tem usa o do Claude.
+    uint32_t sleep_ms = prefs_sleep_ms(cur.prefs ? *cur.prefs : PREFS_CLAUDE);
+    asleep = !booting && !busy && idle.update(state, now, sleep_ms, &cur == &APP_CLAUDE);
 
     // Limite renovou: bip (só mensagens novas do PC; nada é repetido ao reconectar)
     if (state.renew_count != renew_seen) {
@@ -137,7 +161,8 @@ void loop() {
     }
 
     // "Pronto some": tira o alerta "pronto" da frente depois do tempo escolhido
-    if (done_timeout.due(state, now, cfg.done_timeout_ms()) && alert_visible(state, now, booting)) {
+    // (conta a partir de quando o alerta aparece no app Claude, não de quando chegou)
+    if (alert_here && done_timeout.due(state, now, claude_done_timeout_ms())) {
         state.ack();
         Serial.println("{\"t\":\"ack\"}");
     }
@@ -146,8 +171,9 @@ void loop() {
     if (booting) feedback_boot(now - boot_start);
     else {
         feedback_set_bomb(busy ? Cs2Overlay::None : bomb, cs2_bomb_left_ms(state.cs2, now),
-                          cs2_is_quiet(state.cs2));
-        feedback_update(state, now, muted, pc_connected(state, now));
+                          cs2_is_quiet(state.cs2) || !cs2_bomb_beep_on());
+        feedback_update(state, now, muted, pc_connected(state, now),
+                        in_claude || claude_led_outside());
     }
 
     if (now - last_draw >= 50) {
@@ -155,15 +181,20 @@ void loop() {
         if (booting) {
             ui_boot(oled, now - boot_start);
         } else {
-            // Prioridade: app ocupado (config/jogo) > alerta > bomba do CS2 > descanso > app aberto > menu
+            // Prioridade: ajustes do app > app ocupado (config/jogo) > alerta (só no app Claude)
+            //             > bomba do CS2 > descanso > app aberto > menu
             oled.clearBuffer();
             oled.setFontMode(1);
-            if (busy) cur.draw(oled, ctx, now);
-            else if (alert_visible(state, now, booting)) ui_alert(oled, state, now, ctx.muted);
+            if (app_prefs_is_open()) app_prefs_draw(oled, ctx, now);
+            else if (busy) cur.draw(oled, ctx, now);
+            else if (alert_here) ui_alert(oled, state, now, ctx.muted);
             else if (bomb != Cs2Overlay::None) cs2_bomb_draw(oled, ctx, now);
             else if (asleep) ui_asleep(oled, now);
             else if (launcher.is_open()) cur.draw(oled, ctx, now);
             else launcher_draw(oled, ctx, launcher, now);
+            // segurando depois de abrir/fechar o app: barrinha "segure: ajustes"
+            if (!busy && !asleep && !alert_here && bomb == Cs2Overlay::None && cur.prefs)
+                ui_hold_hint(oled, button.held_ms(now));
             oled.sendBuffer();
         }
     }

@@ -42,8 +42,8 @@ static bool claude_busy(const DeviceState& s) {
     return false;
 }
 
-bool Idle::update(const DeviceState& s, uint32_t now_ms, uint32_t after_ms) {
-    if (claude_busy(s)) last_active = now_ms;
+bool Idle::update(const DeviceState& s, uint32_t now_ms, uint32_t after_ms, bool watch_claude) {
+    if (watch_claude && claude_busy(s)) last_active = now_ms;
     return after_ms != 0 && now_ms - last_active > after_ms;
 }
 

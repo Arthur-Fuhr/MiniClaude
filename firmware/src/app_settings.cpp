@@ -1,5 +1,5 @@
-// App "Configurações": a lista de opções (Volume, Brilho, Luz, Descanso, Pronto some,
-// Conta, Extras com o jogo do pulo e Voltar). Navegação em settings.h.
+// App "Configurações" (gerais, valem pro aparelho todo): Volume, Brilho, Luz, Conta, Extras
+// com o jogo do pulo e Voltar. O que é de cada app fica nos ajustes dele (prefs.h). Navegação em settings.h.
 // "Voltar" (ou 1 min sem botão) volta pro menu de apps.
 #include <Arduino.h>
 #include <math.h>

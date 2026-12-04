@@ -147,7 +147,8 @@ static uint32_t bomb_feedback(uint32_t now_ms) {
     return bomb_quiet ? 0 : f;
 }
 
-void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool connected) {
+void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool connected,
+                     bool alert_led) {
     if (bomb_ov != Cs2Overlay::None || bomb_prev != Cs2Overlay::None) {
         uint32_t f = bomb_feedback(now_ms);
         if (bomb_ov != Cs2Overlay::None) {
@@ -157,7 +158,7 @@ void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool con
         }
     }
     // Alertas são silenciosos (pedido do usuário): só LED e tela.
-    const Alert* a = s.current();
+    const Alert* a = alert_led ? s.current() : nullptr;
     uint32_t f = (int32_t)(click_until - now_ms) > 0 ? beep_freq : renew_tone(now_ms);
     if (!connected) {
         set_led(0, 0, 0);

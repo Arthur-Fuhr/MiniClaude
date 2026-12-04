@@ -3,6 +3,7 @@
 
 #include "device_state.h"
 #include "game.h"
+#include "prefs.h"
 #include "settings.h"
 
 // Pedaços de tela usados pelo menu de apps e pelos apps (quem monta o quadro é o main).
@@ -25,6 +26,11 @@ void ui_disconnected(U8G2& g, uint32_t now_ms);  // PC não responde
 // Menu de configurações aberto (lista ou opção sendo mudada), com a barra de cima.
 void ui_settings(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const Settings& cfg,
                  const SettingsMenu& menu);
+// Ajustes de um app (prefs.h): lista com valores, título na barra de cima.
+void ui_prefs(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const char* title,
+              const PrefsMenu& menu);
+// Barrinha "segure: ajustes" enchendo enquanto o botão continua apertado (held_ms).
+void ui_hold_hint(U8G2& g, uint32_t held_ms);
 void ui_game(U8G2& g, const Game& game, uint32_t best, uint32_t now_ms);  // joguinho do pulo
 
 // Animação de entrada ao ligar (BOOT_MS de duração): bonequinho cai e quica,

@@ -133,7 +133,7 @@ static void draw(U8G2& g, AppContext& c, uint32_t now_ms) {
     g.drawStr(2, 62, ph);
 }
 
-const App APP_CS2 = {"CS2", icon, open, button, nullptr, draw, nullptr};
+const App APP_CS2 = {"CS2", icon, open, button, nullptr, draw, nullptr, nullptr, &PREFS_CS2};
 
 // ---------- bomba em tela cheia (por cima de tudo) ----------
 
@@ -168,7 +168,7 @@ void cs2_bomb_draw(U8G2& g, AppContext& c, uint32_t now_ms) {
     g.setFont(u8g2_font_7x14B_tf);
     g.drawStr((128 - g.getStrWidth(title)) / 2, 12, title);
     g.setDrawColor(1);
-    if (cs2_is_quiet(s) || c.muted) {  // alto-falante com X: bip calado
+    if (cs2_is_quiet(s) || c.muted || !cs2_bomb_beep_on()) {  // alto-falante com X: bip calado
         g.drawBox(2, 23, 3, 4);
         g.drawTriangle(5, 25, 9, 20, 9, 30);
         g.drawLine(11, 22, 15, 28);

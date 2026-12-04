@@ -14,14 +14,9 @@ const SettingDef DEFS[SET_COUNT] = {
     {"Volume", "volume", 2, {"Desligado", "Ligado"}, 1},
     {"Brilho", "brilho", 3, {"Baixo", "Medio", "Alto"}, 1},
     {"Luz", "luz", 2, {"Desligada", "Ligada"}, 1},
-    {"Descanso", "descanso", 4, {"1 min", "5 min", "15 min", "Nunca"}, 1},
-    {"Pronto some", "pronto", 3, {"Nunca", "1 min", "5 min"}, 0},
 };
 
 const uint8_t CONTRAST[] = {20, 160, 255};
-const uint32_t MIN = 60000;
-const uint32_t DESCANSO_MS[] = {1 * MIN, 5 * MIN, 15 * MIN, 0};
-const uint32_t PRONTO_MS[] = {0, 1 * MIN, 5 * MIN};
 }  // namespace
 
 Settings::Settings() {
@@ -29,8 +24,6 @@ Settings::Settings() {
 }
 
 uint8_t Settings::contrast() const { return CONTRAST[v[SET_BRILHO]]; }
-uint32_t Settings::sleep_after_ms() const { return DESCANSO_MS[v[SET_DESCANSO]]; }
-uint32_t Settings::done_timeout_ms() const { return PRONTO_MS[v[SET_PRONTO]]; }
 
 const char* setting_label(uint8_t id) { return id < SET_COUNT ? DEFS[id].label : ""; }
 const char* setting_key(uint8_t id) { return id < SET_COUNT ? DEFS[id].key : ""; }

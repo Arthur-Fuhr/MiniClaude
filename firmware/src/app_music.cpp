@@ -86,10 +86,10 @@ static AppResult update(AppContext& c, uint32_t now_ms) {
     return AppResult::Stay;
 }
 
-// Tocando música: a tela não dorme.
+// Tocando música: a tela não dorme (se os ajustes do app deixarem).
 static bool awake(const AppContext& c, uint32_t now_ms) {
     const Music& m = c.state.music;
-    return music_active(m, now_ms) && m.has_track && m.playing;
+    return music_screen_on_playing() && music_active(m, now_ms) && m.has_track && m.playing;
 }
 
 // ---------- tela ----------
@@ -185,4 +185,4 @@ static void draw(U8G2& g, AppContext& c, uint32_t now_ms) {
     draw_feedback(g, now_ms);
 }
 
-const App APP_MUSIC = {"Musica", icon, open, button, update, draw, nullptr, awake};
+const App APP_MUSIC = {"Musica", icon, open, button, update, draw, nullptr, awake, &PREFS_MUSIC};

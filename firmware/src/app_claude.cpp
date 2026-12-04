@@ -50,4 +50,4 @@ static void draw(U8G2& g, AppContext& c, uint32_t now_ms) {
     ui_claude_screen(g, c.state, now_ms, c.muted, screen, dx);
 }
 
-const App APP_CLAUDE = {"Claude", icon, open, button, nullptr, draw, nullptr};
+const App APP_CLAUDE = {"Claude", icon, open, button, nullptr, draw, nullptr, nullptr, &PREFS_CLAUDE};

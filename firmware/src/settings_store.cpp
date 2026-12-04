@@ -23,6 +23,37 @@ void settings_save(const Settings& s) {
     p.end();
 }
 
+static void prefs_load(Preferences& p, AppPrefs& a) {
+    char key[20];
+    for (uint8_t i = 0; i < a.n; i++) {
+        prefs_nvs_key(a, i, key, sizeof key);
+        int v = p.getUChar(key, 255);
+        // nunca gravado: aproveita a chave de antes (ex.: o "Descanso" que era geral)
+        if (v == 255 && a.defs[i].old_key) v = p.getUChar(a.defs[i].old_key, 255);
+        a.v[i] = prefs_sanitize(a, i, v);
+    }
+}
+
+void prefs_load_all() {
+    Preferences p;
+    p.begin(NS, true);
+    prefs_load(p, PREFS_CLAUDE);
+    prefs_load(p, PREFS_CS2);
+    prefs_load(p, PREFS_MUSIC);
+    p.end();
+}
+
+void prefs_save(const AppPrefs& a) {
+    Preferences p;
+    p.begin(NS, false);
+    char key[20];
+    for (uint8_t i = 0; i < a.n; i++) {
+        prefs_nvs_key(a, i, key, sizeof key);
+        if (p.getUChar(key, 255) != a.v[i]) p.putUChar(key, a.v[i]);
+    }
+    p.end();
+}
+
 uint32_t settings_load_best() {
     Preferences p;
     p.begin(NS, true);

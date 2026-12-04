@@ -1,5 +1,9 @@
 #include "apps.h"
 
+#include <ctype.h>
+#include <stdio.h>
+
+#include "settings_store.h"
 #include "ui.h"
 
 // Ordem do menu (o primeiro aparece ao ligar).
@@ -31,6 +35,36 @@ int apps_visible_pos(const App* a) {
     return -1;
 }
 
+// ---------- ajustes do app ----------
+
+static PrefsMenu prefs_menu;
+static const App* prefs_app = nullptr;
+
+void app_prefs_open(const App& a, uint32_t now_ms) {
+    if (!a.prefs) return;
+    prefs_app = &a;
+    prefs_menu.open(*a.prefs, now_ms);
+}
+
+bool app_prefs_is_open() { return prefs_menu.is_open(); }
+
+void app_prefs_button(ButtonEvent ev, uint32_t now_ms) {
+    if (ev == ButtonEvent::VeryLong) return;
+    PrefsMenu::Action a = ev == ButtonEvent::Short ? prefs_menu.click(now_ms) : prefs_menu.hold(now_ms);
+    if (a == PrefsMenu::Action::Saved && prefs_menu.prefs()) prefs_save(*prefs_menu.prefs());
+}
+
+void app_prefs_update(uint32_t now_ms) { prefs_menu.update(now_ms); }
+
+void app_prefs_draw(U8G2& g, AppContext& c, uint32_t now_ms) {
+    char title[24];
+    snprintf(title, sizeof title, "AJUSTES %s", prefs_app ? prefs_app->name : "");
+    for (char* p = title; *p; p++) *p = (char)toupper((unsigned char)*p);
+    ui_prefs(g, c.state, now_ms, c.muted, title, prefs_menu);
+}
+
+// ---------- menu de apps ----------
+
 static const int ICON_X = 48, ICON_Y = 18;  // ícone 32x32 no meio da parte azul
 
 void launcher_draw(U8G2& g, AppContext& c, const AppLauncher& l, uint32_t now_ms) {
@@ -49,6 +83,13 @@ void launcher_draw(U8G2& g, AppContext& c, const AppLauncher& l, uint32_t now_ms
         if (!l.icon_x(i, now_ms, ICON_X + drift, x)) continue;
         const App& a = app_at(i);
         a.icon(g, x, ICON_Y, now_ms);
+        if (&a == &APP_CLAUDE && c.state.current()) {  // alerta esperando: pontinho no ícone
+            g.setDrawColor(0);
+            g.drawDisc(x + 30, ICON_Y + 1, 5);
+            g.setDrawColor(1);
+            if ((now_ms / 600) % 2 == 0) g.drawDisc(x + 30, ICON_Y + 1, 3);
+            else g.drawCircle(x + 30, ICON_Y + 1, 3);
+        }
         g.drawStr(x + 16 - g.getStrWidth(a.name) / 2, 61, a.name);
     }
     if (l.count() > 1) {  // setinhas dos lados: tem mais apps

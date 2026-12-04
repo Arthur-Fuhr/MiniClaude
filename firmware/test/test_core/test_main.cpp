@@ -10,6 +10,7 @@
 #include "launcher.h"
 #include "cs2.h"
 #include "music.h"
+#include "prefs.h"
 
 void setUp() {}
 void tearDown() {}
@@ -383,11 +384,8 @@ void test_settings_new_options_defaults_keep_old_behavior() {
     Settings s;
     TEST_ASSERT_TRUE(s.led_on());
     TEST_ASSERT_EQUAL(160, s.contrast());                  // Medio = o de antes
-    TEST_ASSERT_EQUAL(5UL * 60 * 1000, s.sleep_after_ms()); // 5 min, como era
-    TEST_ASSERT_EQUAL(0, s.done_timeout_ms());             // "pronto" não some sozinho
     TEST_ASSERT_EQUAL_STRING("Medio", setting_value_text(SET_BRILHO, s.v[SET_BRILHO]));
-    TEST_ASSERT_EQUAL_STRING("5 min", setting_value_text(SET_DESCANSO, s.v[SET_DESCANSO]));
-    TEST_ASSERT_EQUAL_STRING("Nunca", setting_value_text(SET_PRONTO, s.v[SET_PRONTO]));
+    TEST_ASSERT_EQUAL(3, SET_COUNT);  // gerais: Volume, Brilho, Luz (o resto é de cada app)
 }
 
 void test_settings_values_map_to_numbers() {
@@ -396,13 +394,6 @@ void test_settings_values_map_to_numbers() {
     TEST_ASSERT_TRUE(s.contrast() < 160);
     s.v[SET_BRILHO] = 2;
     TEST_ASSERT_EQUAL(255, s.contrast());
-    s.v[SET_DESCANSO] = 0;
-    TEST_ASSERT_EQUAL(60000, s.sleep_after_ms());
-    s.v[SET_DESCANSO] = setting_options(SET_DESCANSO) - 1;
-    TEST_ASSERT_EQUAL_STRING("Nunca", setting_value_text(SET_DESCANSO, s.v[SET_DESCANSO]));
-    TEST_ASSERT_EQUAL(0, s.sleep_after_ms());
-    s.v[SET_PRONTO] = 1;
-    TEST_ASSERT_EQUAL(60000, s.done_timeout_ms());
     s.v[SET_LUZ] = 0;
     TEST_ASSERT_FALSE(s.led_on());
     // chaves de gravação: diferentes e curtas (NVS aceita até 15 letras)
@@ -947,6 +938,125 @@ void test_apps_message_music_bit() {
     TEST_ASSERT_EQUAL(APP_BIT_MUSIC, s.apps_on);
 }
 
+// ---------- segurar mais (ajustes do app) ----------
+void test_button_very_long_after_long() {
+    Button b;
+    int longs = 0, very = 0;
+    for (uint32_t t = 0; t <= 4000; t += 10) {
+        ButtonEvent e = b.update(t, true);
+        if (e == ButtonEvent::Long) {
+            longs++;
+            TEST_ASSERT_EQUAL(0, very);  // primeiro o Long
+        }
+        if (e == ButtonEvent::VeryLong) very++;
+    }
+    TEST_ASSERT_EQUAL(1, longs);
+    TEST_ASSERT_EQUAL(1, very);
+    TEST_ASSERT_TRUE(b.held_ms(4000) >= Button::VERY_LONG_MS);
+    TEST_ASSERT_TRUE(b.update(4010, false) == ButtonEvent::None);  // soltou: nada
+    for (uint32_t t = 4020; t < 4100; t += 10) b.update(t, false);
+    TEST_ASSERT_EQUAL(0, b.held_ms(4100));
+}
+
+// ---------- ajustes de cada app ----------
+void test_app_prefs_defaults() {
+    prefs_reset_all();
+    TEST_ASSERT_EQUAL(5UL * 60 * 1000, prefs_sleep_ms(PREFS_CLAUDE));  // como era
+    TEST_ASSERT_EQUAL(0, prefs_sleep_ms(PREFS_CS2));                   // CS2: nunca dorme
+    TEST_ASSERT_EQUAL(0, claude_done_timeout_ms());                    // "pronto" não some
+    TEST_ASSERT_TRUE(claude_led_outside());                            // fora do app: só LED
+    TEST_ASSERT_TRUE(cs2_bomb_beep_on());
+    TEST_ASSERT_TRUE(music_screen_on_playing());
+    TEST_ASSERT_EQUAL(5UL * 60 * 1000, prefs_sleep_ms(PREFS_MUSIC));
+}
+
+void test_app_prefs_values_and_keys() {
+    prefs_reset_all();
+    int i = prefs_find(PREFS_CLAUDE, "descanso");
+    TEST_ASSERT_TRUE(i >= 0);
+    PREFS_CLAUDE.v[i] = 0;
+    TEST_ASSERT_EQUAL(60000, prefs_sleep_ms(PREFS_CLAUDE));
+    PREFS_CLAUDE.v[prefs_find(PREFS_CLAUDE, "pronto")] = 1;
+    TEST_ASSERT_EQUAL(60000, claude_done_timeout_ms());
+    PREFS_CLAUDE.v[prefs_find(PREFS_CLAUDE, "fora")] = 1;
+    TEST_ASSERT_FALSE(claude_led_outside());
+    PREFS_CS2.v[prefs_find(PREFS_CS2, "bip")] = 0;
+    TEST_ASSERT_FALSE(cs2_bomb_beep_on());
+    TEST_ASSERT_EQUAL(-1, prefs_find(PREFS_CS2, "nada"));
+    // chaves da memória: "<app>_<opção>", até 15 letras e diferentes entre si
+    const AppPrefs* all[] = {&PREFS_CLAUDE, &PREFS_CS2, &PREFS_MUSIC};
+    char a[20], b[20];
+    for (const AppPrefs* p : all) {
+        for (uint8_t k = 0; k < p->n; k++) {
+            prefs_nvs_key(*p, k, a, sizeof a);
+            TEST_ASSERT_TRUE(strlen(a) > 0 && strlen(a) <= 15);
+            for (const AppPrefs* q : all) {
+                for (uint8_t m = 0; m < q->n; m++) {
+                    if (p == q && m == k) continue;
+                    prefs_nvs_key(*q, m, b, sizeof b);
+                    TEST_ASSERT_TRUE(strcmp(a, b) != 0);
+                }
+            }
+        }
+    }
+    prefs_nvs_key(PREFS_CLAUDE, 0, a, sizeof a);
+    TEST_ASSERT_EQUAL_STRING("cl_descanso", a);
+    prefs_reset_all();
+}
+
+void test_app_prefs_sanitize() {
+    TEST_ASSERT_EQUAL(0, prefs_sanitize(PREFS_CS2, 0, 0));
+    uint8_t def = PREFS_CS2.defs[0].def;
+    TEST_ASSERT_EQUAL(def, prefs_sanitize(PREFS_CS2, 0, 99));
+    TEST_ASSERT_EQUAL(def, prefs_sanitize(PREFS_CS2, 0, -1));
+}
+
+void test_prefs_menu_edit_save_and_back() {
+    prefs_reset_all();
+    PrefsMenu m;
+    TEST_ASSERT_FALSE(m.is_open());
+    m.open(PREFS_CS2, 0);
+    TEST_ASSERT_EQUAL(PREFS_CS2.n + 1, m.item_count());       // opções + Voltar
+    TEST_ASSERT_EQUAL_STRING("Descanso", m.item_label(0));
+    TEST_ASSERT_EQUAL_STRING("Nunca", m.item_value(0));
+    TEST_ASSERT_EQUAL_STRING("Voltar", m.item_label(PREFS_CS2.n));
+    TEST_ASSERT_NULL(m.item_value(PREFS_CS2.n));
+    TEST_ASSERT_TRUE(m.hold(1) == PrefsMenu::Action::None);    // entra em Descanso
+    TEST_ASSERT_TRUE(m.editing());
+    m.click(2);                                                // Nunca -> 1 min (dá a volta)
+    TEST_ASSERT_EQUAL_STRING("1 min", m.item_value(0));        // mostra o rascunho
+    TEST_ASSERT_EQUAL(0, prefs_sleep_ms(PREFS_CS2));           // ainda não gravou
+    TEST_ASSERT_TRUE(m.hold(3) == PrefsMenu::Action::Saved);
+    TEST_ASSERT_EQUAL(60000, prefs_sleep_ms(PREFS_CS2));
+    TEST_ASSERT_FALSE(m.editing());
+    while (m.cursor() != PREFS_CS2.n) m.click(4);
+    TEST_ASSERT_TRUE(m.hold(5) == PrefsMenu::Action::Exit);
+    TEST_ASSERT_FALSE(m.is_open());
+    prefs_reset_all();
+}
+
+void test_prefs_menu_times_out_without_saving() {
+    prefs_reset_all();
+    PrefsMenu m;
+    m.open(PREFS_CLAUDE, 0);
+    m.hold(10);
+    m.click(20);
+    TEST_ASSERT_FALSE(m.update(20 + PrefsMenu::TIMEOUT_MS));
+    TEST_ASSERT_TRUE(m.update(21 + PrefsMenu::TIMEOUT_MS));
+    TEST_ASSERT_FALSE(m.is_open());
+    TEST_ASSERT_EQUAL(5UL * 60 * 1000, prefs_sleep_ms(PREFS_CLAUDE));
+}
+
+void test_idle_ignores_claude_outside_its_app() {
+    DeviceState s = connected_state(0);
+    Idle idle;
+    idle.touch(0);
+    s.apply("{\"t\":\"now\",\"state\":\"working\"}", 0);
+    s.apply("{\"t\":\"alert\",\"kind\":\"done\",\"proj\":\"p\",\"sid\":\"a\"}", 0);
+    TEST_ASSERT_TRUE(idle.update(s, 400000, 300000, false));  // em outro app: o Claude não acorda
+    TEST_ASSERT_FALSE(idle.update(s, 400000, 300000, true));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -1024,5 +1134,12 @@ int main() {
     RUN_TEST(test_music_long_text_is_cut);
     RUN_TEST(test_music_time_text);
     RUN_TEST(test_apps_message_music_bit);
+    RUN_TEST(test_button_very_long_after_long);
+    RUN_TEST(test_app_prefs_defaults);
+    RUN_TEST(test_app_prefs_values_and_keys);
+    RUN_TEST(test_app_prefs_sanitize);
+    RUN_TEST(test_prefs_menu_edit_save_and_back);
+    RUN_TEST(test_prefs_menu_times_out_without_saving);
+    RUN_TEST(test_idle_ignores_claude_outside_its_app);
     return UNITY_END();
 }

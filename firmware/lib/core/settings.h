@@ -1,7 +1,9 @@
 #pragma once
 #include <cstdint>
 
-// Configurações do aparelho (tela "CONFIG"), navegadas só com o botão:
+// Configurações gerais do aparelho (app "Configuracoes"): só o que vale pro aparelho todo.
+// O que é de cada app (descanso, alertas, bip da bomba...) fica nos ajustes do app (prefs.h).
+// Navegadas só com o botão:
 //   tela CONFIG  --segurar-->  lista
 //   lista: clique desce o cursor; segurar entra na opção (ou em "Extras", ou sai em "Voltar")
 //   opção: clique muda o valor; segurar confirma (salva) e volta pra lista
@@ -13,8 +15,6 @@ enum SettingId : uint8_t {
     SET_VOLUME = 0,  // Desligado / Ligado
     SET_BRILHO,      // Baixo / Medio / Alto
     SET_LUZ,         // LED: Desligada / Ligada
-    SET_DESCANSO,    // bonequinho dorme depois de: 1 min / 5 min / 15 min / Nunca
-    SET_PRONTO,      // alerta "pronto" some sozinho: Nunca / 1 min / 5 min
     SET_COUNT
 };
 
@@ -24,8 +24,6 @@ struct Settings {
     bool sound_on() const { return v[SET_VOLUME] != 0; }
     bool led_on() const { return v[SET_LUZ] != 0; }
     uint8_t contrast() const;          // contraste do OLED (0..255)
-    uint32_t sleep_after_ms() const;   // 0 = nunca dorme
-    uint32_t done_timeout_ms() const;  // 0 = "pronto" só some com clique ou nova mensagem
 };
 
 const char* setting_label(uint8_t id);               // "Volume"

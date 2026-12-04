@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include "anim.h"
+#include "button.h"
 #include "config.h"
 #include "format.h"
 #include "mascot.h"
@@ -404,6 +405,60 @@ void ui_settings(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, con
     ui_status(g, s, now_ms, muted,
               menu.page() == SettingsMenu::Page::Extras ? "EXTRAS" : "CONFIGURACOES");
     draw_menu(g, cfg, menu, s, now_ms);
+}
+
+void ui_prefs(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const char* title,
+              const PrefsMenu& m) {
+    ui_status(g, s, now_ms, muted, title);
+    const uint8_t ROWS = 3;
+    const uint8_t count = m.item_count();
+    uint8_t first = list_first_visible(m.cursor(), count, ROWS);
+    float target = 18 + (m.cursor() - first) * 15;
+    shown_cursor_y = approach(shown_cursor_y, target, 0.4f);
+    g.setFont(u8g2_font_6x12_tf);
+    g.drawBox(0, (int)shown_cursor_y, 126, 14);
+    for (uint8_t r = 0; r < ROWS && first + r < count; r++) {
+        uint8_t id = first + r;
+        int y = 29 + r * 15;
+        bool sel = id == m.cursor();
+        g.setDrawColor(2);  // XOR: texto escuro em cima da faixa, claro fora dela
+        g.drawStr(3, y, m.item_label(id));
+        const char* val = m.item_value(id);
+        if (val) {
+            int w = g.getStrWidth(val);
+            int x = 123 - w;
+            if (sel && m.editing()) {
+                x -= 6;
+                if ((now_ms / 300) % 2 == 0) {  // setinhas piscando: "dá pra mudar"
+                    g.drawTriangle(x - 6, y - 4, x - 2, y - 7, x - 2, y - 1);
+                    g.drawTriangle(x + w + 6, y - 4, x + w + 2, y - 7, x + w + 2, y - 1);
+                }
+            }
+            g.drawStr(x, y, val);
+        }
+        g.setDrawColor(1);
+    }
+    if (count > ROWS) {
+        int h = 46 * ROWS / count;
+        g.drawBox(127, 17 + 46 * first / count, 1, h);
+    }
+}
+
+void ui_hold_hint(U8G2& g, uint32_t held_ms) {
+    if (held_ms <= Button::LONG_MS) return;
+    uint32_t span = Button::VERY_LONG_MS - Button::LONG_MS;
+    uint32_t t = held_ms - Button::LONG_MS;
+    if (t > span) t = span;
+    g.setDrawColor(0);
+    g.drawBox(0, 50, 128, 14);
+    g.setDrawColor(1);
+    g.drawFrame(0, 50, 128, 14);
+    g.drawBox(1, 51, (int)(126 * t / span), 12);
+    g.setDrawColor(2);
+    g.setFont(u8g2_font_6x12_tf);
+    const char* txt = "segure: ajustes";
+    g.drawStr((128 - g.getStrWidth(txt)) / 2, 61, txt);
+    g.setDrawColor(1);
 }
 
 void ui_game(U8G2& g, const Game& game, uint32_t best, uint32_t now_ms) {

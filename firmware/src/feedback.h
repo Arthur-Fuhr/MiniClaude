@@ -6,7 +6,10 @@
 void feedback_begin();
 // Buzzer e LED RGB conforme o alerta atual / estado do Claude.
 // connected = false (sem conexão com o PC): LED apagado, pra não mostrar cor velha.
-void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool connected);
+// alert_led = false: o LED ignora os alertas do Claude (fora do app Claude, com "Fora do app:
+// Nada" nos ajustes dele).
+void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool connected,
+                     bool alert_led = true);
 // Volume das Configurações: false = buzzer sempre calado (clique, entrada, alertas).
 void feedback_set_sound(bool on);
 // Luz das Configurações: false = LED sempre apagado.

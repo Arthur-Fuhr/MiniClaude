@@ -37,13 +37,15 @@ bool pc_connected(const DeviceState& s, uint32_t now_ms);
 bool alert_visible(const DeviceState& s, uint32_t now_ms, bool booting);
 
 // Descanso: depois de 5 min sem clique e sem o Claude ocupado (trabalhando, esperando
-// ou com alerta), o aparelho mostra o bonequinho grande dormindo.
+// ou com alerta), o aparelho mostra o bonequinho grande dormindo. watch_claude = false
+// (outro app na tela): o Claude ocupado não segura o aparelho acordado.
 struct Idle {
     static constexpr uint32_t SLEEP_AFTER_MS = 5UL * 60 * 1000;
     uint32_t last_active = 0;
     void touch(uint32_t now_ms) { last_active = now_ms; }
     // Atualiza com o estado atual e diz se deve dormir. after_ms = 0: nunca dorme.
-    bool update(const DeviceState& s, uint32_t now_ms, uint32_t after_ms = SLEEP_AFTER_MS);
+    bool update(const DeviceState& s, uint32_t now_ms, uint32_t after_ms = SLEEP_AFTER_MS,
+                bool watch_claude = true);
 };
 
 // Configuração "Pronto some": o alerta "pronto" da frente sai sozinho depois de after_ms

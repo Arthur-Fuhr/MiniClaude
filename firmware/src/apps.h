@@ -4,6 +4,7 @@
 #include "button.h"
 #include "device_state.h"
 #include "launcher.h"
+#include "prefs.h"
 #include "settings.h"
 
 // Menu de apps (tela inicial, tipo celular) e os apps.
@@ -11,6 +12,7 @@
 // Regra do botão, igual em todo lugar:
 //   clique  = próxima coisa (próximo app, próxima tela, próxima opção)
 //   segurar = escolher; quando não tem nada pra escolher, segurar = voltar pro menu
+//   segurar 3 s (dentro do app ou no ícone dele no menu) = ajustes do app
 //
 // Pra acrescentar um app: escreva as funções dele num app_xxx.cpp, declare o App aqui
 // embaixo e ponha uma linha na lista APPS em apps.cpp. O menu já mostra ícone e nome.
@@ -39,6 +41,8 @@ struct App {
     bool (*busy)();
     // true = a tela não dorme agora (ex.: música tocando). nullptr = segue o descanso normal.
     bool (*awake)(const AppContext& c, uint32_t now_ms);
+    // Ajustes do app (prefs.h), abertos segurando 3 s. nullptr = o app não tem.
+    AppPrefs* prefs;
 };
 
 extern const App APP_CLAUDE;
@@ -58,6 +62,13 @@ bool apps_visible_update(uint8_t on_mask);
 uint8_t apps_visible_count();
 const App& app_at(uint8_t pos);  // pos = posição no menu (a do AppLauncher)
 int apps_visible_pos(const App* a);  // posição do app no menu, -1 se não aparece
+
+// Ajustes do app (por cima dele, como as Configurações): o botão é só deles enquanto abertos.
+void app_prefs_open(const App& a, uint32_t now_ms);
+bool app_prefs_is_open();
+void app_prefs_button(ButtonEvent ev, uint32_t now_ms);
+void app_prefs_update(uint32_t now_ms);
+void app_prefs_draw(U8G2& g, AppContext& c, uint32_t now_ms);
 
 // Desenha o menu de apps (barra de cima com bolinhas + ícone e nome do app da frente).
 void launcher_draw(U8G2& g, AppContext& c, const AppLauncher& l, uint32_t now_ms);

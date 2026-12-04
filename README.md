@@ -45,6 +45,7 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
 
 - Um app por vez, com ícone e nome. As bolinhas na faixa de cima mostram em qual app você está.
 - **Clique**: passa pro próximo app. **Segurar**: abre o app.
+- **Segurar 3 s** (no ícone do app ou dentro dele): abre os **ajustes daquele app**. Aparece uma barrinha "segure: ajustes" enchendo. Nos ajustes: clique desce / muda o valor, segurar entra / confirma (fica salvo), "Voltar" + segurar sai.
 - Apps: **Claude**, os apps opcionais instalados no PC (ex.: **CS2**, **Musica**) e **Configuracoes**.
 
 ### App CS2 (opcional)
@@ -70,12 +71,27 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
 
 Usa os **controles de mídia do próprio Windows** (os mesmos das teclas de mídia do teclado): não precisa de login, senha nem chave do Spotify. Só lê título, artista, posição e tocando/pausado, e manda tocar/pausar, próxima e anterior.
 
-## Alertas por cima de qualquer app
+## Alertas do Claude (só dentro do app Claude)
 
-- **Clique**: confirma o alerta (tira da frente).
-- **Segurar**: silencia o aparelho por 1 hora (segurar de novo num alerta volta o som).
+- "PRONTO!" e "ESPERANDO VOCE" aparecem **só no app Claude**: em outro app (no CS2, por exemplo) nada aparece por cima e nada bipa.
+- Fora do app Claude: o LED avisa (verde piscando / laranja) e o ícone do Claude no menu ganha um pontinho. Dá pra desligar o LED nos ajustes do Claude ("Fora do app: Nada").
+- No app Claude, **clique** confirma o alerta (tira da frente); **segurar** silencia o aparelho por 1 hora (segurar de novo num alerta volta o som).
 
-### Configurações (app "Configuracoes")
+## Ajustes de cada app (segurar 3 s)
+
+| App | Ajuste | Valores (padrão em negrito) |
+|---|---|---|
+| Claude | Descanso | 1 min / **5 min** / 15 min / Nunca |
+| Claude | Pronto some | **Nunca** / 1 min / 5 min |
+| Claude | Fora do app | **So LED** / Nada |
+| CS2 | Descanso | 1 min / 5 min / 15 min / **Nunca** (fica sempre ligado) |
+| CS2 | Bip da bomba | Desligado / **Ligado** |
+| Musica | Descanso | 1 min / **5 min** / 15 min / Nunca |
+| Musica | Tocando | **Tela acesa** / Descansa |
+
+O descanso que vale é o do app que está na tela (aberto ou na frente do menu); as Configurações usam o do Claude. Quem já tinha mudado Descanso ou Pronto some nas Configurações continua com o mesmo valor no Claude.
+
+### Configurações gerais (app "Configuracoes")
 
 - Abrir o app já mostra a lista de opções.
 - No menu, **clique** desce pra próxima opção; **segurar** entra na opção.
@@ -85,8 +101,6 @@ Usa os **controles de mídia do próprio Windows** (os mesmos das teclas de míd
   - **Volume** (Ligado/Desligado): desligado, o aparelho não faz som nenhum.
   - **Brilho** (Baixo/Medio/Alto) da tela.
   - **Luz** (Ligada/Desligada): o LED colorido.
-  - **Descanso** (1 min/5 min/15 min/Nunca): quanto tempo parado até o bonequinho dormir.
-  - **Pronto some** (Nunca/1 min/5 min): o aviso PRONTO! sai sozinho depois desse tempo.
   - **Conta**: mostra a conta do Claude que o aparelho está usando. Dentro dela, cada clique passa pra próxima conta e segurar troca (igual ao "Trocar conta" da bandeja).
 - **Extras → Jogo do pulo**: o bonequinho corre e pula bugs e blocos de erro. Clique pula (e recomeça depois de perder), segurar sai. O recorde fica salvo.
 
