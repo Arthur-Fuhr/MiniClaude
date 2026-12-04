@@ -45,7 +45,14 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
 
 - Um app por vez, com ícone e nome. As bolinhas na faixa de cima mostram em qual app você está.
 - **Clique**: passa pro próximo app. **Segurar**: abre o app.
-- Apps: **Claude** e **Configuracoes**.
+- Apps: **Claude**, os apps opcionais instalados no PC (ex.: **CS2**) e **Configuracoes**.
+
+### App CS2 (opcional)
+
+- Tela normal: placar CT x T em cima; vida, colete, dinheiro e kills do round. "COMPRA" no tempo de compra, "VALENDO!" quando o round começa, tela branca quando você toma flash.
+- **Bomba plantada**: aparece por cima de qualquer app (igual aos alertas) com os segundos grandes, barra, bip acelerando e LED vermelho piscando. Abaixo de 10 s: "SEM KIT NAO DA"; abaixo de 5 s: "JA ERA". Desarmada: tela e LED verdes. Explodiu: a tela pisca.
+- **Clique** cala o bip da bomba neste round; **segurar** volta pro menu.
+- Sem dados do jogo: "ABRA O CS2".
 
 ### App Claude
 
@@ -71,6 +78,24 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
   - **Pronto some** (Nunca/1 min/5 min): o aviso PRONTO! sai sozinho depois desse tempo.
   - **Conta**: mostra a conta do Claude que o aparelho está usando. Dentro dela, cada clique passa pra próxima conta e segurar troca (igual ao "Trocar conta" da bandeja).
 - **Extras → Jogo do pulo**: o bonequinho corre e pula bugs e blocos de erro. Clique pula (e recomeça depois de perder), segurar sai. O recorde fica salvo.
+
+## Apps (plugins)
+
+Os apps opcionais já vêm dentro do MiniClaude; a pessoa escolhe quais instalar:
+
+- **No instalador**: página "Apps opcionais", com uma caixinha para cada app.
+- **Depois**: ícone da bandeja → **Apps…** abre a janela com Instalar / Remover.
+- Pelo terminal: `python -m miniclaude plugin list | install cs2 | uninstall cs2`.
+
+O aparelho só mostra no menu os apps instalados.
+
+### CS2 (Counter-Strike 2)
+
+Usa a **Game State Integration**, recurso oficial da Valve (o mesmo que programas como o da Logitech usam): o jogo manda o estado dele por HTTP só para este PC (`127.0.0.1:47778`). Não lê a memória do jogo nem mostra nada que você não veria. Jogando, o CS2 só manda os **seus** dados; o tempo da bomba é contado a partir do momento em que ela é plantada (40 s).
+
+- **Instalar** acha a pasta do jogo pela Steam e grava `game\csgo\cfg\gamestate_integration_miniclaude.cfg` sozinho (se não achar, a janela deixa escolher a pasta). Se o CS2 estiver aberto, feche e abra de novo.
+- **Remover** (ou desinstalar o MiniClaude) apaga só esse arquivo; os de outros programas ficam.
+- Se o CS2 for instalado depois, ou um update apagar o arquivo, o MiniClaude coloca de novo sozinho.
 
 ## Alertas
 

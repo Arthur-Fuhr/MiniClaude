@@ -22,6 +22,11 @@ CloseApplications=force
 [Languages]
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
+[Tasks]
+; Apps opcionais (plugins): já vêm no MiniClaude; marcados aqui são instalados agora.
+; Depois dá pra instalar/remover pela bandeja: Apps…
+Name: "cs2"; Description: "App CS2 (Counter-Strike 2): cronômetro da bomba, vida e dinheiro. Coloca o arquivo da integração oficial da Valve dentro do jogo."; GroupDescription: "Apps opcionais:"; Flags: unchecked
+
 [Files]
 Source: "dist\MiniClaude\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -30,6 +35,7 @@ Name: "{autoprograms}\MiniClaude"; Filename: "{app}\MiniClaude.exe"
 
 [Run]
 Filename: "{app}\MiniClaude.exe"; Parameters: "install"; StatusMsg: "Ligando os avisos do Claude Code..."; Flags: runhidden waituntilterminated
+Filename: "{app}\MiniClaude.exe"; Parameters: "plugin install cs2"; StatusMsg: "Instalando o app CS2 no jogo..."; Tasks: cs2; Flags: runhidden waituntilterminated
 Filename: "{app}\MiniClaude.exe"; Description: "Abrir o MiniClaude agora"; Flags: nowait postinstall
 
 [UninstallRun]
