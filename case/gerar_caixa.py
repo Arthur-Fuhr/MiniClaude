@@ -63,7 +63,7 @@ W = IW + 2 * T
 XR_IN, XR = IW / 2.0, W / 2.0
 
 # ESP32: encostado na esquerda, pra sobrar espaco pro botao na direita
-ESP_FOLGA = 0.4                                 # folga em volta do ESP32 (impressao 3D)
+ESP_FOLGA = 0.2                                 # folga de cada lado do ESP32 (0,4 no total da largura)
 ESP_X = -XR_IN + ESP_W / 2 + ESP_FOLGA
 ESP_PB = LID + 5.0                              # face de baixo da placa
 esp_top = ESP_PB + ESP_PCB
