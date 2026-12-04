@@ -1,0 +1,64 @@
+#include "device_state.h"
+
+#include <ArduinoJson.h>
+#include <cstring>
+
+static void copy_str(char* dst, size_t cap, const char* src) {
+    strncpy(dst, src ? src : "", cap - 1);
+    dst[cap - 1] = '\0';
+}
+
+void DeviceState::remove_at(uint8_t i) {
+    for (uint8_t j = i; j + 1 < qlen; j++) queue[j] = queue[j + 1];
+    qlen--;
+}
+
+bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
+    JsonDocument doc;
+    if (deserializeJson(doc, json_line)) return false;
+    const char* t = doc["t"];
+    if (!t) return false;
+
+    if (!strcmp(t, "usage")) {
+        h5 = doc["h5"].isNull() ? -1 : doc["h5"].as<int16_t>();
+        wk = doc["wk"].isNull() ? -1 : doc["wk"].as<int16_t>();
+        tok = doc["tok"] | (uint64_t)0;
+        rst = doc["rst"].isNull() ? -1 : doc["rst"].as<int32_t>();
+    } else if (!strcmp(t, "alert")) {
+        Alert a{};
+        const char* kind = doc["kind"] | "done";
+        a.kind = !strcmp(kind, "waiting") ? 'w' : 'd';
+        copy_str(a.proj, sizeof a.proj, doc["proj"] | "?");
+        copy_str(a.sid, sizeof a.sid, doc["sid"] | "");
+        for (uint8_t i = 0; i < qlen; i++) {
+            if (!strcmp(queue[i].sid, a.sid)) { remove_at(i); break; }
+        }
+        if (qlen == MAX_ALERTS) remove_at(0);
+        queue[qlen++] = a;
+    } else if (!strcmp(t, "clear")) {
+        char sid[9];
+        copy_str(sid, sizeof sid, doc["sid"] | "");
+        for (uint8_t i = 0; i < qlen;) {
+            if (!strcmp(queue[i].sid, sid)) remove_at(i); else i++;
+        }
+    } else if (!strcmp(t, "now")) {
+        const char* st = doc["state"] | "idle";
+        now_state = !strcmp(st, "working") ? 'w' : !strcmp(st, "waiting") ? 'a' : 'i';
+    } else if (!strcmp(t, "time")) {
+        epoch_at_ms = doc["epoch"] | (int64_t)0;
+        epoch_set_ms = now_ms;
+        tz = doc["tz"] | 0;
+    } else {
+        return false;
+    }
+    last_msg_ms = now_ms;
+    return true;
+}
+
+void DeviceState::ack() {
+    if (qlen) remove_at(0);
+}
+
+const Alert* DeviceState::current() const {
+    return qlen ? &queue[0] : nullptr;
+}
