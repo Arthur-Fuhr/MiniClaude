@@ -27,17 +27,23 @@ struct Cs2 {
     uint32_t bomb_end_ms = 0;
     uint32_t bomb_changed_ms = 0;
     uint16_t bomb_seq = 0;  // muda a cada bomba plantada (o "calar" vale só pra ela)
+    // Tempo da fase (compra / round / fim), contado aqui a partir do "rt" do PC.
+    bool rt_known = false;
+    bool rt_exact = false;  // veio do jogo; false = estimado pelo modo
+    uint32_t rt_end_ms = 0;
 
     // Aplica uma mensagem já lida. left_ms < 0 = não veio.
     void apply(char ph, uint8_t hp, uint8_t ar, bool hm, int32_t money, uint8_t k, uint8_t hs,
                uint8_t fl, uint8_t bn, uint8_t ct, uint8_t tt, char tm, char bomb, int32_t left_ms,
-               uint32_t now_ms);
+               uint32_t now_ms, int32_t rt_ms = -1, bool rt_exact = false);
 };
 
 enum class Cs2Overlay : uint8_t { None, Planted, Defused, Exploded };
 
 bool cs2_active(const Cs2& c, uint32_t now_ms);           // recebeu algo há pouco
 uint32_t cs2_bomb_left_ms(const Cs2& c, uint32_t now_ms);  // 0 se não está plantada
+// Tempo do round como no jogo: "1:23", "~1:23" (estimado), "--:--" (não sei).
+void cs2_round_clock(const Cs2& c, uint32_t now_ms, char* out, unsigned n);
 Cs2Overlay cs2_overlay(const Cs2& c, uint32_t now_ms);     // tela cheia da bomba agora?
 // Intervalo entre os bips da bomba: 1 s com 40 s faltando, acelera até 150 ms no fim.
 uint32_t cs2_beep_period_ms(uint32_t left_ms);

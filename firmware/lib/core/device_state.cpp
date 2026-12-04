@@ -93,9 +93,11 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
             return (uint8_t)(v < 0 ? 0 : v > hi ? hi : v);
         };
         int32_t left = doc["left"].isNull() ? -1 : doc["left"].as<int32_t>();
+        int32_t rt = doc["rt"].isNull() ? -1 : doc["rt"].as<int32_t>();
         cs2.apply(ch("ph", '-'), u8("hp", 100), u8("ar", 100), doc["hm"] | false,
                   doc["$"] | (int32_t)0, u8("k", 10), u8("hs", 10), u8("fl", 255), u8("bn", 255),
-                  u8("ct", 99), u8("tt", 99), ch("tm", '-'), ch("b", '-'), left, now_ms);
+                  u8("ct", 99), u8("tt", 99), ch("tm", '-'), ch("b", '-'), left, now_ms, rt,
+                  doc["rx"] | false);
     } else if (!strcmp(t, "time")) {
         epoch_at_ms = doc["epoch"] | (int64_t)0;
         epoch_set_ms = now_ms;

@@ -81,9 +81,10 @@ static void draw(U8G2& g, AppContext& c, uint32_t now_ms) {
             return;
         }
     }
-    char title[24];
+    char title[24], clock[12];
     score_title(s, title, sizeof title);
-    ui_status(g, c.state, now_ms, c.muted, title);
+    cs2_round_clock(s, now_ms, clock, sizeof clock);  // tempo do round no lugar da hora
+    ui_status(g, c.state, now_ms, c.muted, title, 0, clock);
 
     // começou o round: "VALENDO!" grande por 1,5 s
     if (s.ph == 'l' && s.prev_ph == 'f' && now_ms - s.ph_changed_ms < 1500) {
@@ -115,15 +116,14 @@ static void draw(U8G2& g, AppContext& c, uint32_t now_ms) {
     g.drawStr(78, 30, buf);
     snprintf(buf, sizeof buf, "$%ld", (long)s.money);
     g.drawStr(66, 44, buf);
-    for (uint8_t i = 0; i < 5; i++) {  // kills do round: bolinha cheia = headshot
-        int x = 69 + i * 11;
-        if (i < s.k) {
-            if (i < s.hs) g.drawDisc(x, 54, 4);
-            else g.drawCircle(x, 54, 4);
-            g.drawPixel(x, 54);
-        } else {
-            g.drawPixel(x, 54);
-        }
+    snprintf(buf, sizeof buf, "Kills %u", s.k);  // kills neste round
+    g.drawStr(66, 57, buf);
+    if (s.hs > 0) {  // quantas foram de headshot, pequeno do lado
+        int x = 66 + g.getStrWidth(buf) + 3;
+        g.setFont(u8g2_font_5x8_tf);
+        snprintf(buf, sizeof buf, "%uHS", s.hs);
+        g.drawStr(x, 57, buf);
+        g.setFont(u8g2_font_6x12_tf);
     }
 
     // fase do round embaixo à esquerda

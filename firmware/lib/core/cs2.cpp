@@ -1,9 +1,24 @@
 #include "cs2.h"
 
+#include <stdio.h>
+
 void Cs2::apply(char ph_, uint8_t hp_, uint8_t ar_, bool hm_, int32_t money_, uint8_t k_,
                 uint8_t hs_, uint8_t fl_, uint8_t bn_, uint8_t ct_, uint8_t tt_, char tm_,
-                char bomb_, int32_t left_ms, uint32_t now_ms) {
-    if (ph_ != ph) {
+                char bomb_, int32_t left_ms, uint32_t now_ms, int32_t rt_ms, bool rt_exact_) {
+    bool phase_changed = ph_ != ph;
+    if (rt_ms < 0) {
+        rt_known = false;
+    } else {
+        // as repetições chegam com atraso variável: só acerta o relógio se mudou de fase,
+        // se ainda não sabia ou se ficou mais de 1,5 s fora
+        uint32_t end = now_ms + (uint32_t)rt_ms;
+        int32_t diff = (int32_t)(end - rt_end_ms);
+        if (!rt_known || phase_changed || rt_exact_ != rt_exact || diff > 1500 || diff < -1500)
+            rt_end_ms = end;
+        rt_known = true;
+        rt_exact = rt_exact_;
+    }
+    if (phase_changed) {
         prev_ph = ph;
         ph = ph_;
         ph_changed_ms = now_ms;
@@ -51,6 +66,17 @@ Cs2Overlay cs2_overlay(const Cs2& c, uint32_t now_ms) {
         case 'e': return since < Cs2::EXPLODED_SHOW_MS ? Cs2Overlay::Exploded : Cs2Overlay::None;
         default: return Cs2Overlay::None;
     }
+}
+
+void cs2_round_clock(const Cs2& c, uint32_t now_ms, char* out, unsigned n) {
+    if (!c.rt_known) {
+        snprintf(out, n, "--:--");
+        return;
+    }
+    int32_t left = (int32_t)(c.rt_end_ms - now_ms);
+    uint32_t s = left > 0 ? ((uint32_t)left + 999) / 1000 : 0;
+    snprintf(out, n, "%s%lu:%02lu", c.rt_exact ? "" : "~", (unsigned long)(s / 60),
+             (unsigned long)(s % 60));
 }
 
 uint32_t cs2_beep_period_ms(uint32_t left_ms) {

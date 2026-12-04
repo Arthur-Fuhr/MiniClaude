@@ -822,6 +822,25 @@ void test_launcher_set_apps_keeps_or_closes() {
     TEST_ASSERT_EQUAL(0, l.current());
 }
 
+void test_cs2_round_clock() {
+    DeviceState s;
+    char buf[12];
+    s.apply("{\"t\":\"cs2\",\"ph\":\"l\"}", 0);
+    cs2_round_clock(s.cs2, 0, buf, sizeof buf);
+    TEST_ASSERT_EQUAL_STRING("--:--", buf);
+    s.apply("{\"t\":\"cs2\",\"ph\":\"f\",\"rt\":20000}", 1000);
+    cs2_round_clock(s.cs2, 1000, buf, sizeof buf);
+    TEST_ASSERT_EQUAL_STRING("~0:20", buf);
+    s.apply("{\"t\":\"cs2\",\"ph\":\"f\",\"rt\":14500}", 6000);  // repetição com 0,5 s de atraso
+    cs2_round_clock(s.cs2, 6000, buf, sizeof buf);
+    TEST_ASSERT_EQUAL_STRING("~0:15", buf);
+    s.apply("{\"t\":\"cs2\",\"ph\":\"l\",\"rt\":83400,\"rx\":true}", 7000);
+    cs2_round_clock(s.cs2, 7000, buf, sizeof buf);
+    TEST_ASSERT_EQUAL_STRING("1:24", buf);
+    cs2_round_clock(s.cs2, 7000 + 90000, buf, sizeof buf);
+    TEST_ASSERT_EQUAL_STRING("0:00", buf);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -888,5 +907,6 @@ int main() {
     RUN_TEST(test_apps_message_sets_bits);
     RUN_TEST(test_visible_apps_skip_disabled);
     RUN_TEST(test_launcher_set_apps_keeps_or_closes);
+    RUN_TEST(test_cs2_round_clock);
     return UNITY_END();
 }

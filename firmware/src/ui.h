@@ -13,8 +13,9 @@ enum ClaudeScreen : uint8_t { SCREEN_USO = 0, SCREEN_SESSOES, SCREEN_AGORA, SCRE
 
 // Barra de cima: título à esquerda (anda pro lado se não cabe), "PC?", mudo e a hora.
 // left_reserved = px da esquerda que o título não usa (ex.: bolinhas do menu de apps).
+// right = texto no lugar da hora (ex.: tempo do round no app CS2); nullptr = a hora.
 void ui_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const char* title,
-               int left_reserved = 0);
+               int left_reserved = 0, const char* right = nullptr);
 // Uma tela do app Claude (título + conteúdo), deslocada dx px pra direita.
 void ui_claude_screen(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t screen,
                       int dx);

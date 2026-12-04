@@ -31,10 +31,11 @@ static void draw_muted_icon(U8G2& g, int x) {
 }
 
 void ui_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const char* title,
-               int left_reserved) {
+               int left_reserved, const char* right) {
     g.setFont(u8g2_font_6x12_tf);
-    char clk[8];
-    clock_text(s, now_ms, clk, sizeof clk);
+    char clk[12];
+    if (right) snprintf(clk, sizeof clk, "%s", right);
+    else clock_text(s, now_ms, clk, sizeof clk);
     g.drawStr(128 - g.getStrWidth(clk), 11, clk);
     int x = 128 - g.getStrWidth(clk) - 4;
     if (now_ms - s.last_msg_ms > PC_TIMEOUT_MS || s.last_msg_ms == 0) {
