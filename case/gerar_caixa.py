@@ -63,7 +63,8 @@ W = IW + 2 * T
 XR_IN, XR = IW / 2.0, W / 2.0
 
 # ESP32: encostado na esquerda, pra sobrar espaco pro botao na direita
-ESP_X = -XR_IN + ESP_W / 2 + 0.25
+ESP_FOLGA = 0.4                                 # folga em volta do ESP32 (impressao 3D)
+ESP_X = -XR_IN + ESP_W / 2 + ESP_FOLGA
 ESP_PB = LID + 5.0                              # face de baixo da placa
 esp_top = ESP_PB + ESP_PCB
 usb_z = ESP_PB - 1.4
@@ -89,7 +90,7 @@ y_led_fim = (S_LED + LED_FL_D / 2) * sA - ZL_BOT * cA
 ESP_Y0 = y_led_fim + 3.0                        # 3 mm pra dobrar as perninhas do LED
 ESP_Y1 = ESP_Y0 + ESP_L
 USB_OUT = 0.5
-Y_IN_B = ESP_Y1 + USB_OUT + 0.2
+Y_IN_B = ESP_Y1 + USB_OUT + ESP_FOLGA
 D = Y_IN_B + T
 ROW = ESP_W / 2 - 1.55                          # fileiras de pinos (a partir do centro)
 PIN_Y0, PIN_Y1 = ESP_Y0 + 7.0, ESP_Y0 + 45.0
@@ -272,7 +273,7 @@ ex0, ex1 = ESP_X - ESP_W / 2, ESP_X + ESP_W / 2
 for (y0, y1) in ((ESP_Y0, ESP_Y0 + 6.0), (ESP_Y1 - 5.5, ESP_Y1)):
     for (x0, x1) in ((ex0, ESP_X - 9.5), (ESP_X + 9.5, ex1)):
         bf.append(box(x0, x1, y0, y1, LID - 0.1, ESP_PB))       # apoios nas quinas
-    bf.append(box(ex1 + 0.2, ex1 + 1.4, y0, y1, LID - 0.1, esp_top))   # guia do lado direito
+    bf.append(box(ex1 + ESP_FOLGA, ex1 + ESP_FOLGA + 1.2, y0, y1, LID - 0.1, esp_top))   # guia do lado direito
 base = union(bf, "base")
 base = inter(base, cavity(CLR), "base x cavidade")
 # suporte do LED: sai do piso, segura o LED e apoia a tela por baixo

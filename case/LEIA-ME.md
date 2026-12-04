@@ -2,7 +2,7 @@
 
 ![Caixa](preview.png)
 
-Tamanho: 38 × 66,5 × 45 mm. Modelo em `miniclaude-caixa.3dm` (Rhino 8), gerado por
+Tamanho: 38 × 66,7 × 45 mm. Modelo em `miniclaude-caixa.3dm` (Rhino 8), gerado por
 `gerar_caixa.py`. Os STL saem de `exportar_stl.py` e ficam em `stl/`.
 
 ## Peças
@@ -37,3 +37,4 @@ Nenhuma peça precisa de suporte.
 - **Botão:** corpo de 12 × 12 com 3,8 de altura, pino de 3,4 de grossura subindo 3,7 (medidos).
 - **LED:** corpo de 4,8 de grossura, 8,8 de altura total (medidos). Aba de 5,6 (não medida).
 - **Tela:** a parte acesa ficou na janela 2,5 mm acima do centro (não medida).
+- **Folga do ESP32:** 0,4 mm de cada lado e atrás (`ESP_FOLGA` no script).
