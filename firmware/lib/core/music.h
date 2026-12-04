@@ -1,26 +1,10 @@
 #pragma once
 #include <cstdint>
 
+#include "multi_click.h"
+
 // App "Música": o que está tocando no PC (mensagem "music", ver pc/miniclaude/plugins/music.py)
 // e os comandos do botão (1 clique = tocar/pausar, 2 = próxima, 3 = anterior).
-
-// Conta cliques seguidos: cada clique abre uma janela de WINDOW_MS; quando ela fecha sem
-// clique novo, update() entrega quantos foram. No MAX-ésimo entrega na hora (click()).
-// Segurar não passa por aqui: quem usa chama reset() e trata o segurar como sempre.
-class MultiClick {
-public:
-    static constexpr uint32_t WINDOW_MS = 350;
-    static constexpr uint8_t MAX = 3;
-
-    uint8_t click(uint32_t now_ms);   // MAX se chegou no último, senão 0
-    uint8_t update(uint32_t now_ms);  // quantos cliques, quando a janela fecha; senão 0
-    void reset() { count_ = 0; }
-    bool pending() const { return count_ > 0; }
-
-private:
-    uint8_t count_ = 0;
-    uint32_t last_ms_ = 0;
-};
 
 enum class MusicCmd : uint8_t { None, Toggle, Next, Prev };
 MusicCmd music_cmd_for(uint8_t clicks);
