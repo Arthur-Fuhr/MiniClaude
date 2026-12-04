@@ -8,6 +8,7 @@
 #include "anim.h"
 #include "settings.h"
 #include "launcher.h"
+#include "cs2.h"
 
 void setUp() {}
 void tearDown() {}
@@ -733,6 +734,94 @@ void test_launcher_single_app_click_does_not_slide() {
     TEST_ASSERT_EQUAL_INT(48, x);
 }
 
+
+// ---------- CS2 ----------
+void test_cs2_parse() {
+    DeviceState s;
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"cs2\",\"ph\":\"l\",\"hp\":87,\"ar\":100,\"hm\":true,\"$\":2350,"
+                             "\"k\":2,\"hs\":1,\"fl\":0,\"bn\":0,\"ct\":3,\"tt\":1,\"tm\":\"C\",\"b\":\"-\"}", 1000));
+    TEST_ASSERT_EQUAL('l', s.cs2.ph);
+    TEST_ASSERT_EQUAL(87, s.cs2.hp);
+    TEST_ASSERT_TRUE(s.cs2.hm);
+    TEST_ASSERT_EQUAL(2350, s.cs2.money);
+    TEST_ASSERT_EQUAL(2, s.cs2.k);
+    TEST_ASSERT_EQUAL(3, s.cs2.ct);
+    TEST_ASSERT_EQUAL('C', s.cs2.tm);
+    TEST_ASSERT_TRUE(cs2_active(s.cs2, 1000 + 14000));
+    TEST_ASSERT_FALSE(cs2_active(s.cs2, 1000 + 16000));
+}
+
+void test_cs2_bomb_left_not_reset_by_repeat() {
+    DeviceState s;
+    s.apply("{\"t\":\"cs2\",\"ph\":\"l\",\"b\":\"p\",\"left\":39800}", 1000);
+    TEST_ASSERT_EQUAL_UINT32(39800, cs2_bomb_left_ms(s.cs2, 1000));
+    uint16_t seq = s.cs2.bomb_seq;
+    s.apply("{\"t\":\"cs2\",\"ph\":\"l\",\"b\":\"p\",\"left\":30000}", 6000);  // repetição atrasada
+    TEST_ASSERT_EQUAL_UINT32(34800, cs2_bomb_left_ms(s.cs2, 6000));
+    TEST_ASSERT_EQUAL(seq, s.cs2.bomb_seq);
+    TEST_ASSERT_EQUAL(Cs2Overlay::Planted, cs2_overlay(s.cs2, 6000));
+}
+
+void test_cs2_bomb_defused_and_exploded_overlays() {
+    DeviceState s;
+    s.apply("{\"t\":\"cs2\",\"b\":\"p\",\"left\":40000}", 0);
+    s.apply("{\"t\":\"cs2\",\"b\":\"d\"}", 10000);
+    TEST_ASSERT_EQUAL(Cs2Overlay::Defused, cs2_overlay(s.cs2, 12000));
+    TEST_ASSERT_EQUAL(Cs2Overlay::None, cs2_overlay(s.cs2, 13500));
+    TEST_ASSERT_EQUAL_UINT32(0, cs2_bomb_left_ms(s.cs2, 12000));
+    s.apply("{\"t\":\"cs2\",\"b\":\"p\",\"left\":40000}", 20000);
+    TEST_ASSERT_EQUAL(2, s.cs2.bomb_seq);
+    s.apply("{\"t\":\"cs2\",\"b\":\"e\"}", 60000);
+    TEST_ASSERT_EQUAL(Cs2Overlay::Exploded, cs2_overlay(s.cs2, 61000));
+    TEST_ASSERT_EQUAL(Cs2Overlay::None, cs2_overlay(s.cs2, 62500));
+}
+
+void test_cs2_bomb_zero_without_news_goes_away() {
+    DeviceState s;
+    s.apply("{\"t\":\"cs2\",\"b\":\"p\",\"left\":1000}", 0);
+    TEST_ASSERT_EQUAL(Cs2Overlay::Planted, cs2_overlay(s.cs2, 2000));
+    TEST_ASSERT_EQUAL(Cs2Overlay::None, cs2_overlay(s.cs2, 4500));
+}
+
+void test_cs2_beep_period_speeds_up() {
+    TEST_ASSERT_EQUAL_UINT32(1000, cs2_beep_period_ms(40000));
+    TEST_ASSERT_EQUAL_UINT32(1000, cs2_beep_period_ms(90000));
+    TEST_ASSERT_EQUAL_UINT32(150, cs2_beep_period_ms(0));
+    TEST_ASSERT_TRUE(cs2_beep_period_ms(10000) < cs2_beep_period_ms(20000));
+}
+
+void test_apps_message_sets_bits() {
+    DeviceState s;
+    TEST_ASSERT_EQUAL(0, s.apps_on);
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"apps\",\"on\":[\"cs2\"]}", 0));
+    TEST_ASSERT_EQUAL(APP_BIT_CS2, s.apps_on);
+    s.apply("{\"t\":\"apps\",\"on\":[]}", 0);
+    TEST_ASSERT_EQUAL(0, s.apps_on);
+}
+
+void test_visible_apps_skip_disabled() {
+    const uint8_t bits[] = {0, APP_BIT_CS2, 0};  // Claude, CS2, Configurações
+    uint8_t out[3];
+    TEST_ASSERT_EQUAL(2, visible_apps(bits, 3, 0, out));
+    TEST_ASSERT_EQUAL(0, out[0]);
+    TEST_ASSERT_EQUAL(2, out[1]);
+    TEST_ASSERT_EQUAL(3, visible_apps(bits, 3, APP_BIT_CS2, out));
+    TEST_ASSERT_EQUAL(1, out[1]);
+}
+
+void test_launcher_set_apps_keeps_or_closes() {
+    AppLauncher l(3);
+    l.click(0);
+    l.click(0);           // no 3º
+    l.hold(0);
+    l.set_apps(2, 1);     // um app saiu antes dele: ele agora é o 2º, continua aberto
+    TEST_ASSERT_TRUE(l.is_open());
+    TEST_ASSERT_EQUAL(1, l.current());
+    l.set_apps(2, -1);    // o app aberto saiu
+    TEST_ASSERT_FALSE(l.is_open());
+    TEST_ASSERT_EQUAL(0, l.current());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -791,5 +880,13 @@ int main() {
     RUN_TEST(test_launcher_icon_slides_in_from_right);
     RUN_TEST(test_launcher_close_slides_menu_back_from_left);
     RUN_TEST(test_launcher_single_app_click_does_not_slide);
+    RUN_TEST(test_cs2_parse);
+    RUN_TEST(test_cs2_bomb_left_not_reset_by_repeat);
+    RUN_TEST(test_cs2_bomb_defused_and_exploded_overlays);
+    RUN_TEST(test_cs2_bomb_zero_without_news_goes_away);
+    RUN_TEST(test_cs2_beep_period_speeds_up);
+    RUN_TEST(test_apps_message_sets_bits);
+    RUN_TEST(test_visible_apps_skip_disabled);
+    RUN_TEST(test_launcher_set_apps_keeps_or_closes);
     return UNITY_END();
 }

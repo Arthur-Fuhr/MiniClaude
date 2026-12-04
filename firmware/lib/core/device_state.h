@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 
+#include "cs2.h"
+
 struct Alert {
     char kind;      // 'd' = pronto, 'w' = esperando você
     char proj[25];
@@ -51,6 +53,10 @@ struct DeviceState {
     Account acct[MAX_ACCT] = {};
     uint8_t nacct = 0;
     int8_t acct_active = -1;  // índice em acct, -1 = nenhuma (conta desconectada)
+
+    // Apps opcionais instalados no PC (bits APP_BIT_*): só esses aparecem no menu.
+    uint8_t apps_on = 0;
+    Cs2 cs2;
 
     bool apply(const char* json_line, uint32_t now_ms);
     void ack();

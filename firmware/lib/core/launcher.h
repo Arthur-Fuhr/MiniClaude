@@ -14,6 +14,9 @@ public:
     void click(uint32_t now_ms);  // menu: próximo app (volta ao primeiro depois do último)
     void hold(uint32_t now_ms);   // menu: abre o app da frente
     void close(uint32_t now_ms);  // app pediu pra sair: volta pro menu
+    // A lista de apps mudou (app instalado/removido no PC). cur = onde o app da frente foi
+    // parar na lista nova, ou -1 se ele saiu (aí volta pro primeiro, com o menu fechado).
+    void set_apps(uint8_t count, int cur);
 
     bool is_open() const { return open_; }
     uint8_t current() const { return cur_; }

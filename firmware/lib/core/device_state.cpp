@@ -78,6 +78,24 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
         copy_str(pace[1], LINE, doc["l2"] | "");
         copy_str(pace[2], LINE, doc["l3"] | "");
         pace_warn = doc["warn"] | false;
+    } else if (!strcmp(t, "apps")) {
+        apps_on = 0;
+        for (const char* id : doc["on"].as<JsonArray>()) {
+            if (id && !strcmp(id, "cs2")) apps_on |= APP_BIT_CS2;
+        }
+    } else if (!strcmp(t, "cs2")) {
+        auto ch = [&](const char* key, char def) {
+            const char* v = doc[key] | "";
+            return v[0] ? v[0] : def;
+        };
+        auto u8 = [&](const char* key, int hi) {
+            int v = doc[key] | 0;
+            return (uint8_t)(v < 0 ? 0 : v > hi ? hi : v);
+        };
+        int32_t left = doc["left"].isNull() ? -1 : doc["left"].as<int32_t>();
+        cs2.apply(ch("ph", '-'), u8("hp", 100), u8("ar", 100), doc["hm"] | false,
+                  doc["$"] | (int32_t)0, u8("k", 10), u8("hs", 10), u8("fl", 255), u8("bn", 255),
+                  u8("ct", 99), u8("tt", 99), ch("tm", '-'), ch("b", '-'), left, now_ms);
     } else if (!strcmp(t, "time")) {
         epoch_at_ms = doc["epoch"] | (int64_t)0;
         epoch_set_ms = now_ms;

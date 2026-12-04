@@ -25,6 +25,18 @@ void AppLauncher::close(uint32_t now_ms) {
     changed_ms_ = now_ms;
 }
 
+void AppLauncher::set_apps(uint8_t count, int cur) {
+    count_ = count;
+    if (cur < 0 || cur >= count) {
+        cur_ = 0;
+        open_ = false;
+    } else {
+        cur_ = (uint8_t)cur;
+    }
+    prev_ = cur_;
+    sliding_ = false;
+}
+
 bool AppLauncher::icon_x(uint8_t app, uint32_t now_ms, int center_x, int& x) const {
     int off = sliding_ ? slide_offset(now_ms, changed_ms_, SLIDE_MS) : 0;  // 128 → 0
     if (app == cur_) {
