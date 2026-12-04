@@ -1,5 +1,5 @@
 ; Instalador do MiniClaude (por usuário, sem admin)
-#define AppVersion "0.3.0"
+#define AppVersion "0.3.1"
 
 [Setup]
 AppId={{6E1C2B47-5A4D-4D7B-9E51-3F0B8A2C9D11}
