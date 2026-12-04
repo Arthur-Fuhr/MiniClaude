@@ -61,3 +61,13 @@ bool DoneTimeout::due(const DeviceState& s, uint32_t now_ms, uint32_t after_ms) 
     }
     return after_ms != 0 && a->kind == 'd' && now_ms - since >= after_ms;
 }
+
+int marquee_offset(uint32_t now_ms, int text_w, int avail_w) {
+    if (text_w <= avail_w) return 0;
+    uint32_t over = (uint32_t)(text_w - avail_w);
+    uint32_t walk = over * MARQUEE_MS_PER_PX;
+    uint32_t t = now_ms % (2 * MARQUEE_PAUSE_MS + walk);
+    if (t < MARQUEE_PAUSE_MS) return 0;
+    t -= MARQUEE_PAUSE_MS;
+    return t >= walk ? (int)over : (int)(t / MARQUEE_MS_PER_PX);
+}

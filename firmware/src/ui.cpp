@@ -46,13 +46,14 @@ static void draw_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool mut
         draw_muted_icon(g, x);
         x -= 2;
     }
-    // título cortado pra caber antes dos ícones e da hora (nomes de sessão podem ser longos)
-    char t[32];
-    strncpy(t, title, sizeof t - 1);
-    t[sizeof t - 1] = '\0';
-    size_t n = strlen(t);
-    while (n > 0 && g.getStrWidth(t) > x) t[--n] = '\0';
-    g.drawStr(0, 11, t);
+    // título antes dos ícones e da hora; se não cabe, anda pro lado (letreiro) pra ler inteiro
+    int avail = x - 2;
+    if (avail <= 0) return;
+    int w = g.getStrWidth(title);
+    int off = marquee_offset(now_ms, w, avail);
+    g.setClipWindow(0, 0, avail, 16);
+    g.drawStr(-off, 11, title);
+    g.setMaxClipWindow();
 }
 
 // pct < 0 = desconhecido ("--%"). pct é float pra barra encher suavemente.

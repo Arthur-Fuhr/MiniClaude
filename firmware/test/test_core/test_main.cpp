@@ -580,6 +580,21 @@ void test_game_is_beatable() {
     }
 }
 
+// Título grande demais na faixa de cima: anda pro lado (letreiro) e volta.
+void test_marquee_offset() {
+    TEST_ASSERT_EQUAL(0, marquee_offset(5000, 50, 80));    // cabe: parado
+    int over = 100 - 60;                                    // sobra 40 px
+    TEST_ASSERT_EQUAL(0, marquee_offset(0, 100, 60));       // começa parado no início
+    TEST_ASSERT_EQUAL(0, marquee_offset(MARQUEE_PAUSE_MS - 1, 100, 60));
+    uint32_t walk = (uint32_t)over * MARQUEE_MS_PER_PX;
+    int mid = marquee_offset(MARQUEE_PAUSE_MS + walk / 2, 100, 60);
+    TEST_ASSERT_TRUE(mid > 10 && mid < 30);                 // no meio do caminho
+    TEST_ASSERT_EQUAL(over, marquee_offset(MARQUEE_PAUSE_MS + walk, 100, 60));      // fim
+    TEST_ASSERT_EQUAL(over, marquee_offset(2 * MARQUEE_PAUSE_MS + walk - 1, 100, 60));  // espera no fim
+    uint32_t period = 2 * MARQUEE_PAUSE_MS + walk;
+    TEST_ASSERT_EQUAL(0, marquee_offset(period, 100, 60));  // recomeça do início
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -628,5 +643,6 @@ int main() {
     RUN_TEST(test_game_jump_clears_obstacle);
     RUN_TEST(test_game_spawns_and_speeds_up);
     RUN_TEST(test_game_is_beatable);
+    RUN_TEST(test_marquee_offset);
     return UNITY_END();
 }

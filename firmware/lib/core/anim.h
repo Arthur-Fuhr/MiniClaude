@@ -17,6 +17,13 @@ int slide_offset(uint32_t now_ms, uint32_t start_ms, uint32_t dur_ms);
 // Quantas letras já "digitou" (efeito de máquina de escrever).
 uint8_t typed_chars(uint32_t now_ms, uint32_t start_ms, uint32_t ms_per_char, uint8_t len);
 
+// Letreiro: texto de text_w px numa área de avail_w px. Se não cabe, fica parado no
+// começo MARQUEE_PAUSE_MS, anda 1 px a cada MARQUEE_MS_PER_PX até mostrar o fim, espera
+// mais MARQUEE_PAUSE_MS e recomeça. Devolve quantos px empurrar o texto pra esquerda.
+static constexpr uint32_t MARQUEE_PAUSE_MS = 1200;
+static constexpr uint32_t MARQUEE_MS_PER_PX = 40;
+int marquee_offset(uint32_t now_ms, int text_w, int avail_w);
+
 // O PC mandou alguma coisa nos últimos 15 s?
 static constexpr uint32_t PC_SILENCE_MS = 15000;
 bool pc_connected(const DeviceState& s, uint32_t now_ms);
