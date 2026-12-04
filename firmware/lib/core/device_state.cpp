@@ -44,6 +44,24 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
     } else if (!strcmp(t, "now")) {
         const char* st = doc["state"] | "idle";
         now_state = !strcmp(st, "working") ? 'w' : !strcmp(st, "waiting") ? 'a' : 'i';
+        // campos da tela Agora são opcionais: o formato antigo mantém os textos
+        if (doc["n"].is<const char*>()) copy_str(now_name, sizeof now_name, doc["n"]);
+        if (doc["act"].is<const char*>()) copy_str(now_act, sizeof now_act, doc["act"]);
+        if (!doc["since"].isNull()) now_since = doc["since"] | 0;
+    } else if (!strcmp(t, "sessions")) {
+        nsess = 0;
+        for (JsonObject it : doc["items"].as<JsonArray>()) {
+            if (nsess == MAX_SESS) break;
+            Session& x = sess[nsess++];
+            copy_str(x.n, sizeof x.n, it["n"] | "?");
+            const char* st = it["s"] | "i";
+            x.s = st[0] ? st[0] : 'i';
+            x.ago = it["ago"] | 0;
+        }
+    } else if (!strcmp(t, "pace")) {
+        copy_str(pace[0], LINE, doc["l1"] | "");
+        copy_str(pace[1], LINE, doc["l2"] | "");
+        copy_str(pace[2], LINE, doc["l3"] | "");
     } else if (!strcmp(t, "time")) {
         epoch_at_ms = doc["epoch"] | (int64_t)0;
         epoch_set_ms = now_ms;

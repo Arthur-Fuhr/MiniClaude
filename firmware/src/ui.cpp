@@ -113,15 +113,71 @@ static void draw_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool mute
     g.setDrawColor(1);
 }
 
-void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, bool flash_inverted) {
+static void draw_sessions(U8G2& g, const DeviceState& s, int dx) {
+    g.setFont(u8g2_font_6x12_tf);
+    if (s.nsess == 0) {
+        g.drawStr(dx, 38, "nenhuma sessao");
+        return;
+    }
+    for (uint8_t i = 0; i < s.nsess; i++) {
+        const DeviceState::Session& x = s.sess[i];
+        int y = 29 + i * 15;
+        char sym[2] = {x.s == 'w' ? '>' : x.s == 'a' ? '!' : x.s == 'd' ? '*' : '-', 0};
+        g.drawStr(dx, y, sym);
+        std::string t = format_duration(x.ago);
+        int tw = g.getStrWidth(t.c_str());
+        // nome cortado pra não encostar no tempo
+        char name[sizeof x.n];
+        strncpy(name, x.n, sizeof name - 1);
+        name[sizeof name - 1] = '\0';
+        int avail = 128 - tw - 4 - (dx + 8);
+        size_t n = strlen(name);
+        while (n > 0 && g.getStrWidth(name) > avail) name[--n] = '\0';
+        g.drawStr(dx + 8, y, name);
+        g.drawStr(128 - tw, y, t.c_str());
+    }
+}
+
+static void draw_agora(U8G2& g, const DeviceState& s, int dx) {
+    g.setFont(u8g2_font_6x12_tf);
+    g.drawStr(dx, 29, s.now_name[0] ? s.now_name : "-");
+    g.drawStr(dx, 44, s.now_act[0] ? s.now_act : "Nenhuma sessao");
+    if (s.now_name[0]) {
+        std::string ago = "ha " + format_duration(s.now_since);
+        g.drawStr(dx, 59, ago.c_str());
+    }
+}
+
+static void draw_ritmo(U8G2& g, const DeviceState& s, int dx) {
+    g.setFont(u8g2_font_6x12_tf);
+    for (int i = 0; i < 3; i++) g.drawStr(dx, 29 + i * 15, s.pace[i]);
+}
+
+void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, bool flash_inverted,
+             uint8_t screen) {
     g.clearBuffer();
     g.setFontMode(1);
     if (s.current()) {
         draw_alert(g, s, now_ms, muted, flash_inverted && s.current()->kind == 'w');
     } else {
         int dx = (now_ms / 60000UL) % 3;  // anda 0..2 px por minuto, contra marcas na tela
-        draw_status(g, s, now_ms, muted, "USO");
-        draw_usage(g, s, dx);
+        switch (screen) {
+            case SCREEN_SESSOES:
+                draw_status(g, s, now_ms, muted, "SESSOES");
+                draw_sessions(g, s, dx);
+                break;
+            case SCREEN_AGORA:
+                draw_status(g, s, now_ms, muted, "AGORA");
+                draw_agora(g, s, dx);
+                break;
+            case SCREEN_RITMO:
+                draw_status(g, s, now_ms, muted, "RITMO");
+                draw_ritmo(g, s, dx);
+                break;
+            default:
+                draw_status(g, s, now_ms, muted, "USO");
+                draw_usage(g, s, dx);
+        }
     }
     g.sendBuffer();
 }

@@ -22,6 +22,21 @@ struct DeviceState {
     Alert queue[MAX_ALERTS] = {};
     uint8_t qlen = 0;
 
+    // Telas Sessões / Agora / Ritmo: textos prontos vindos do PC (21 letras por linha).
+    static constexpr uint8_t MAX_SESS = 3;
+    static constexpr uint8_t LINE = 22;
+    struct Session {
+        char n[19];
+        char s;         // 'w' trabalhando, 'a' esperando, 'd' pronto, 'i' parado
+        int32_t ago;
+    };
+    Session sess[MAX_SESS] = {};
+    uint8_t nsess = 0;
+    char now_name[LINE] = "";
+    char now_act[LINE] = "";
+    int32_t now_since = 0;
+    char pace[3][LINE] = {"", "calculando...", ""};
+
     bool apply(const char* json_line, uint32_t now_ms);
     void ack();
     const Alert* current() const;

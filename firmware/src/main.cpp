@@ -19,6 +19,7 @@ static bool line_overflow = false;
 static bool muted = false;
 static uint32_t muted_at = 0;
 static uint32_t last_draw = 0;
+static uint8_t screen = SCREEN_USO;
 
 static void read_serial(uint32_t now) {
     while (Serial.available()) {
@@ -56,8 +57,9 @@ void loop() {
             if (state.current()) {
                 state.ack();
                 Serial.println("{\"t\":\"ack\"}");
+            } else {
+                screen = (screen + 1) % SCREEN_COUNT;  // Uso → Sessões → Agora → Ritmo
             }
-            // sem alerta: próxima tela (só existe a de Uso nesta fase)
             break;
         case ButtonEvent::Long:
             feedback_click(now);
@@ -73,6 +75,6 @@ void loop() {
 
     if (now - last_draw >= 50) {
         last_draw = now;
-        ui_draw(oled, state, now, muted, (now / 500) % 2 == 1);  // a ui só pisca o alerta de espera
+        ui_draw(oled, state, now, muted, (now / 500) % 2 == 1, screen);  // só o alerta de espera pisca
     }
 }

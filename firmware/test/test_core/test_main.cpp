@@ -152,6 +152,43 @@ void test_long_project_is_truncated_safely() {
     TEST_ASSERT_EQUAL(8, (int)strlen(s.current()->sid));
 }
 
+
+// ---------- telas Sessões / Agora / Ritmo ----------
+void test_sessions_capped_at_three_and_names_cut() {
+    DeviceState s;
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"sessions\",\"items\":["
+        "{\"n\":\"Primeira sessao com nome longo\",\"s\":\"w\",\"ago\":5},"
+        "{\"n\":\"B\",\"s\":\"a\",\"ago\":30},{\"n\":\"C\",\"s\":\"d\",\"ago\":600},"
+        "{\"n\":\"D\",\"s\":\"i\",\"ago\":1},{\"n\":\"E\",\"s\":\"w\",\"ago\":1}]}", 1));
+    TEST_ASSERT_EQUAL(3, s.nsess);
+    TEST_ASSERT_EQUAL(18, (int)strlen(s.sess[0].n));
+    TEST_ASSERT_EQUAL_CHAR('w', s.sess[0].s);
+    TEST_ASSERT_EQUAL_CHAR('a', s.sess[1].s);
+    TEST_ASSERT_EQUAL_INT32(600, s.sess[2].ago);
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"sessions\",\"items\":[]}", 2));
+    TEST_ASSERT_EQUAL(0, s.nsess);
+}
+
+void test_now_with_and_without_new_fields() {
+    DeviceState s;
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"now\",\"state\":\"working\",\"n\":\"Firmware ESP32 com LCD e botao\",\"act\":\"Editando ui.cpp\",\"since\":42}", 1));
+    TEST_ASSERT_EQUAL_CHAR('w', s.now_state);
+    TEST_ASSERT_EQUAL(21, (int)strlen(s.now_name));
+    TEST_ASSERT_EQUAL_STRING("Editando ui.cpp", s.now_act);
+    TEST_ASSERT_EQUAL_INT32(42, s.now_since);
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"now\",\"state\":\"idle\"}", 2));  // formato antigo mantém os textos
+    TEST_ASSERT_EQUAL_CHAR('i', s.now_state);
+    TEST_ASSERT_EQUAL_STRING("Editando ui.cpp", s.now_act);
+}
+
+void test_pace_lines() {
+    DeviceState s;
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"pace\",\"l1\":\"5h: 22% (+9%/h)\",\"l2\":\"Bate 100% as 16:40 e mais texto\",\"l3\":\"Semana 18% sex 00h\"}", 1));
+    TEST_ASSERT_EQUAL_STRING("5h: 22% (+9%/h)", s.pace[0]);
+    TEST_ASSERT_EQUAL(21, (int)strlen(s.pace[1]));
+    TEST_ASSERT_EQUAL_STRING("Semana 18% sex 00h", s.pace[2]);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -168,5 +205,8 @@ int main() {
     RUN_TEST(test_garbage_is_rejected);
     RUN_TEST(test_now_state_and_time);
     RUN_TEST(test_long_project_is_truncated_safely);
+    RUN_TEST(test_sessions_capped_at_three_and_names_cut);
+    RUN_TEST(test_now_with_and_without_new_fields);
+    RUN_TEST(test_pace_lines);
     return UNITY_END();
 }
