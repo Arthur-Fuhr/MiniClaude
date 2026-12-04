@@ -31,6 +31,16 @@ struct Idle {
     static constexpr uint32_t SLEEP_AFTER_MS = 5UL * 60 * 1000;
     uint32_t last_active = 0;
     void touch(uint32_t now_ms) { last_active = now_ms; }
-    // Atualiza com o estado atual e diz se deve dormir.
-    bool update(const DeviceState& s, uint32_t now_ms);
+    // Atualiza com o estado atual e diz se deve dormir. after_ms = 0: nunca dorme.
+    bool update(const DeviceState& s, uint32_t now_ms, uint32_t after_ms = SLEEP_AFTER_MS);
+};
+
+// Configuração "Pronto some": o alerta "pronto" da frente sai sozinho depois de after_ms
+// (contando de quando ele chegou na frente da fila). "Esperando você" nunca sai sozinho.
+struct DoneTimeout {
+    char sid[9] = "";
+    char kind = 0;
+    uint32_t since = 0;
+    // true = hora de tirar o alerta da frente (after_ms = 0: nunca).
+    bool due(const DeviceState& s, uint32_t now_ms, uint32_t after_ms);
 };

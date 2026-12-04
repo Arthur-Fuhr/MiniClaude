@@ -31,3 +31,7 @@ void mascot_sleep_big(U8G2& g, int x, int y_base, uint32_t now_ms);
 // Entrada: cai do alto (y = -20) até o chão em ~600 ms e quica duas vezes.
 // t_ms = tempo desde que a animação começou.
 void mascot_drop(U8G2& g, int x, int y_base, uint32_t t_ms);
+
+// Joguinho do pulo: correndo (perninhas alternando) ou no ar (braços pra cima).
+// ~22x16 px a partir de x, com os pés em foot_y.
+void mascot_run(U8G2& g, int x, int foot_y, uint32_t now_ms, bool in_air);

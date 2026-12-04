@@ -21,11 +21,19 @@ static void buzz(uint32_t freq) { ledcWriteTone(0, freq); }
 
 static uint32_t current_freq = UINT32_MAX;
 static uint32_t click_until = 0;
+static uint32_t beep_freq = 1800;
 static bool sound_on = true;
+static bool led_on = true;
 
 void feedback_set_sound(bool on) { sound_on = on; }
+void feedback_set_led(bool on) { led_on = on; }
 
-void feedback_click(uint32_t now_ms) { click_until = now_ms + 40; }
+void feedback_click(uint32_t now_ms) { feedback_beep(now_ms, 1800, 40); }
+
+void feedback_beep(uint32_t now_ms, uint32_t freq, uint32_t ms) {
+    click_until = now_ms + ms;
+    beep_freq = freq;
+}
 
 void feedback_begin() {
     pwm_init(PIN_BUZZER, 0, 2000);
@@ -45,6 +53,7 @@ static void set_tone(uint32_t f) {
 }
 
 static void set_led(uint8_t r, uint8_t g, uint8_t b) {
+    if (!led_on) r = g = b = 0;  // Luz desligada nas Configurações
 #if LED_COMMON_ANODE
     r = 255 - r; g = 255 - g; b = 255 - b;
 #endif
@@ -64,13 +73,13 @@ void feedback_boot(uint32_t t_ms) {
         else if (seg == 1) set_led(0, down, up);  // verde → azul
         else set_led(up / 2, 0, down);            // azul → apagando
     }
-    set_tone((int32_t)(click_until - millis()) > 0 ? 1800 : 0);  // só o bipe de clique
+    set_tone((int32_t)(click_until - millis()) > 0 ? beep_freq : 0);  // só o bipe de clique
 }
 
 void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool connected) {
     // Alertas são silenciosos (pedido do usuário): só LED e tela. Som só no clique.
     const Alert* a = s.current();
-    uint32_t f = (int32_t)(click_until - now_ms) > 0 ? 1800 : 0;
+    uint32_t f = (int32_t)(click_until - now_ms) > 0 ? beep_freq : 0;
     if (!connected) {
         set_led(0, 0, 0);
     } else if (a && a->kind == 'd') {

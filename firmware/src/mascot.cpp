@@ -175,3 +175,23 @@ void mascot_sleep_big(U8G2& g, int x, int y_base, uint32_t now_ms) {
         if (zy > 28 && zx < 122) g.drawStr(zx, zy, "Z");
     }
 }
+
+// Joguinho do pulo: correndo no chão (perninhas alternando a cada 100 ms) ou no ar
+// (a pose de pulo, braços pra cima). foot_y = onde estão os pés.
+void mascot_run(U8G2& g, int x, int foot_y, uint32_t now_ms, bool in_air) {
+    if (in_air) {
+        draw_air(g, x, foot_y);
+        return;
+    }
+    int top = foot_y - 15;
+    g.drawBox(x + 2, top, 18, 12);
+    bool step = (now_ms / 100) % 2;
+    for (int i = 0; i < 4; i++) {
+        int h = ((i % 2) == step) ? 3 : 1;  // pernas alternadas: uma no chão, outra levantada
+        g.drawBox(x + 4 + i * 4, top + 12, 2, h);
+    }
+    hole(g, x + 13, top + 3, 2, 3);  // olhando pra frente (os dois olhos pra direita)
+    hole(g, x + 17, top + 3, 2, 3);
+    g.drawBox(x, top + 5, 2, 3);     // bracinhos balançando
+    g.drawBox(x + 20, top + 4 + (step ? 1 : 0), 2, 3);
+}

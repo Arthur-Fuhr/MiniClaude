@@ -1,5 +1,7 @@
 #include "anim.h"
 
+#include <cstring>
+
 float approach(float cur, float target, float k) {
     float d = target - cur;
     if (d < 0.5f && d > -0.5f) return target;
@@ -40,7 +42,22 @@ static bool claude_busy(const DeviceState& s) {
     return false;
 }
 
-bool Idle::update(const DeviceState& s, uint32_t now_ms) {
+bool Idle::update(const DeviceState& s, uint32_t now_ms, uint32_t after_ms) {
     if (claude_busy(s)) last_active = now_ms;
-    return now_ms - last_active > SLEEP_AFTER_MS;
+    return after_ms != 0 && now_ms - last_active > after_ms;
+}
+
+bool DoneTimeout::due(const DeviceState& s, uint32_t now_ms, uint32_t after_ms) {
+    const Alert* a = s.current();
+    if (!a) {
+        kind = 0;
+        return false;
+    }
+    if (kind != a->kind || strcmp(sid, a->sid) != 0) {  // alerta novo na frente: conta do zero
+        strncpy(sid, a->sid, sizeof sid - 1);
+        sid[sizeof sid - 1] = '\0';
+        kind = a->kind;
+        since = now_ms;
+    }
+    return after_ms != 0 && a->kind == 'd' && now_ms - since >= after_ms;
 }

@@ -22,3 +22,18 @@ void settings_save(const Settings& s) {
     }
     p.end();
 }
+
+uint32_t settings_load_best() {
+    Preferences p;
+    p.begin(NS, true);
+    uint32_t b = p.getUInt("recorde", 0);
+    p.end();
+    return b;
+}
+
+void settings_save_best(uint32_t best) {
+    Preferences p;
+    p.begin(NS, false);
+    p.putUInt("recorde", best);
+    p.end();
+}

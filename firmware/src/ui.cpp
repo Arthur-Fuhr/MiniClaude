@@ -218,12 +218,9 @@ static void draw_gear(U8G2& g, int cx, int cy, uint32_t now_ms) {
 }
 
 // Tela CONFIG no ciclo (menu fechado): resumo das opções e como abrir.
-static void draw_config(U8G2& g, const Settings& cfg, int dx, uint32_t now_ms) {
+static void draw_config(U8G2& g, int dx, uint32_t now_ms) {
     g.setFont(u8g2_font_6x12_tf);
-    char line[32];
-    snprintf(line, sizeof line, "%s: %s", setting_label(SET_VOLUME),
-             setting_value_text(SET_VOLUME, cfg.v[SET_VOLUME]));
-    g.drawStr(dx, 29, line);
+    g.drawStr(dx, 29, "Ajustes + joguinho");
     g.drawStr(dx, 47, "Segure o botao");
     g.drawStr(dx, 60, "para abrir");
     draw_gear(g, dx + 110, 48, now_ms);
@@ -235,22 +232,23 @@ static float shown_cursor_y = 18;
 
 static void draw_menu(U8G2& g, const Settings& cfg, const SettingsMenu& m, uint32_t now_ms) {
     const uint8_t ROWS = 3;
-    uint8_t first = list_first_visible(m.cursor(), SettingsMenu::ITEMS, ROWS);
+    const uint8_t count = m.item_count();
+    uint8_t first = list_first_visible(m.cursor(), count, ROWS);
     float target = 18 + (m.cursor() - first) * 15;
     shown_cursor_y = approach(shown_cursor_y, target, 0.4f);
     g.setFont(u8g2_font_6x12_tf);
-    g.drawBox(0, (int)shown_cursor_y, 128, 14);
+    g.drawBox(0, (int)shown_cursor_y, 126, 14);
     bool editing = m.mode() == SettingsMenu::Mode::Edit;
-    for (uint8_t r = 0; r < ROWS && first + r < SettingsMenu::ITEMS; r++) {
+    for (uint8_t r = 0; r < ROWS && first + r < count; r++) {
         uint8_t id = first + r;
         int y = 29 + r * 15;
         bool sel = id == m.cursor();
         g.setDrawColor(2);  // XOR: texto escuro em cima da faixa, claro fora dela
-        g.drawStr(3, y, setting_label(id));
-        if (id < SET_COUNT) {
+        g.drawStr(3, y, m.item_label(id));
+        if (m.item_is_setting(id)) {
             const char* val = setting_value_text(id, sel && editing ? m.draft() : cfg.v[id]);
             int w = g.getStrWidth(val);
-            int x = 125 - w;
+            int x = 123 - w;
             if (sel && editing) {
                 x -= 6;
                 if ((now_ms / 300) % 2 == 0) {  // setinhas piscando: "dá pra mudar"
@@ -263,9 +261,84 @@ static void draw_menu(U8G2& g, const Settings& cfg, const SettingsMenu& m, uint3
         g.setDrawColor(1);
     }
     // barrinha de rolagem quando tiver mais opções do que cabe
-    if (SettingsMenu::ITEMS > ROWS) {
-        int h = 46 * ROWS / SettingsMenu::ITEMS;
-        g.drawBox(127, 17 + 46 * first / SettingsMenu::ITEMS, 1, h);
+    if (count > ROWS) {
+        int h = 46 * ROWS / count;
+        g.drawBox(127, 17 + 46 * first / count, 1, h);
+    }
+}
+
+// ---------- joguinho do pulo ----------
+static const int GAME_FLOOR = 62;  // pés no chão (linha do chão em 63)
+
+// "Bug": besourinho de 8x6 (antenas, corpo, olho, perninhas). Dois bugs = w 16.
+static void draw_bug(U8G2& g, int x) {
+    int top = GAME_FLOOR - 5;
+    g.drawPixel(x + 1, top);
+    g.drawPixel(x + 6, top);
+    g.drawBox(x + 2, top + 1, 4, 1);
+    g.drawBox(x + 1, top + 2, 6, 3);
+    g.setDrawColor(0);
+    g.drawPixel(x + 2, top + 2);  // olho
+    g.drawVLine(x + 4, top + 2, 3);  // risco nas costas
+    g.setDrawColor(1);
+    g.drawPixel(x, top + 5);
+    g.drawPixel(x + 3, top + 5);
+    g.drawPixel(x + 5, top + 5);
+    g.drawPixel(x + 7, top + 5);
+}
+
+// Bloco de erro "!" de 6x10.
+static void draw_erro(U8G2& g, int x) {
+    int top = GAME_FLOOR - 9;
+    g.drawRBox(x, top, 6, 10, 1);
+    g.setDrawColor(0);
+    g.drawBox(x + 2, top + 2, 2, 4);
+    g.drawBox(x + 2, top + 7, 2, 1);
+    g.setDrawColor(1);
+}
+
+static void draw_game(U8G2& g, const Game& game, uint32_t best, uint32_t now_ms) {
+    // faixa amarela: pontos e recorde
+    g.setFont(u8g2_font_6x12_tf);
+    char txt[24];
+    snprintf(txt, sizeof txt, "%lu", (unsigned long)game.score());
+    g.drawStr(0, 11, txt);
+    snprintf(txt, sizeof txt, "REC %lu", (unsigned long)best);
+    g.drawStr(128 - g.getStrWidth(txt), 11, txt);
+
+    // chão com pedrinhas passando
+    g.drawHLine(0, 63, 128);
+    int off = (int)game.distance() % 128;
+    for (int i = 0; i < 6; i++) {
+        int px = ((i * 37 + 11 - off) % 128 + 128) % 128;
+        g.drawPixel(px, 61 + (i % 2));
+    }
+    for (uint8_t i = 0; i < game.obstacle_count(); i++) {
+        const Game::Obstacle& o = game.obstacle(i);
+        int x = (int)o.x;
+        if (o.kind == Game::Kind::Erro) {
+            draw_erro(g, x);
+        } else {
+            for (int k = 0; k < o.w; k += 8) draw_bug(g, x + k);
+        }
+    }
+    bool over = game.state() == Game::State::Over;
+    // parado (antes de começar / perdeu) = pose do chão sem correr
+    mascot_run(g, Game::PLAYER_X, GAME_FLOOR - (int)game.height(),
+               game.state() == Game::State::Running ? now_ms : 0, !game.on_ground());
+
+    if (game.state() == Game::State::Ready) {
+        draw_centered(g, 30, "Clique pra pular!");
+        draw_centered(g, 43, "segure: sair");
+    } else if (over) {
+        g.setDrawColor(0);
+        g.drawBox(30, 18, 68, 28);
+        g.setDrawColor(1);
+        g.drawRFrame(30, 18, 68, 28, 3);
+        g.setFont(u8g2_font_7x14B_tf);
+        draw_centered(g, 32, game.score() >= best && best > 0 ? "RECORDE!" : "BUG!");
+        g.setFont(u8g2_font_6x12_tf);
+        draw_centered(g, 43, "de novo?");
     }
 }
 
@@ -312,12 +385,16 @@ void ui_boot(U8G2& g, uint32_t t_ms) {
 }
 
 void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t screen,
-             uint32_t slide_start_ms, bool asleep, const Settings& cfg, const SettingsMenu& menu) {
+             uint32_t slide_start_ms, bool asleep, const Settings& cfg, const SettingsMenu& menu,
+             const Game* game, uint32_t best) {
     g.clearBuffer();
     g.setFontMode(1);
     muted = muted || !cfg.sound_on();  // alto-falante com X também quando o volume está desligado
-    if (menu.is_open()) {
-        draw_status(g, s, now_ms, muted, "CONFIGURACOES");
+    if (game) {
+        draw_game(g, *game, best, now_ms);
+    } else if (menu.is_open()) {
+        draw_status(g, s, now_ms, muted,
+                    menu.page() == SettingsMenu::Page::Extras ? "EXTRAS" : "CONFIGURACOES");
         draw_menu(g, cfg, menu, now_ms);
     } else if (!pc_connected(s, now_ms)) {
         draw_disconnected(g, now_ms);
@@ -343,7 +420,7 @@ void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t
                 break;
             case SCREEN_CONFIG:
                 draw_status(g, s, now_ms, muted, "CONFIG");
-                draw_config(g, cfg, dx, now_ms);
+                draw_config(g, dx, now_ms);
                 break;
             default:
                 draw_status(g, s, now_ms, muted, "USO");

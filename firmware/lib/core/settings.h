@@ -3,17 +3,29 @@
 
 // Configurações do aparelho (tela "CONFIG"), navegadas só com o botão:
 //   tela CONFIG  --segurar-->  lista
-//   lista: clique desce o cursor; segurar entra na opção (ou sai, em "Voltar")
+//   lista: clique desce o cursor; segurar entra na opção (ou em "Extras", ou sai em "Voltar")
 //   opção: clique muda o valor; segurar confirma (salva) e volta pra lista
+//   Extras: lista com o jogo do pulo e "Voltar"
 //
 // Pra acrescentar uma opção: novo id antes de SET_COUNT e uma linha em settings.cpp
 // (nome, chave de gravação, valores e valor padrão). Menu, tela e gravação já usam a tabela.
-enum SettingId : uint8_t { SET_VOLUME = 0, SET_COUNT };
+enum SettingId : uint8_t {
+    SET_VOLUME = 0,  // Desligado / Ligado
+    SET_BRILHO,      // Baixo / Medio / Alto
+    SET_LUZ,         // LED: Desligada / Ligada
+    SET_DESCANSO,    // bonequinho dorme depois de: 1 min / 5 min / 15 min / Nunca
+    SET_PRONTO,      // alerta "pronto" some sozinho: Nunca / 1 min / 5 min
+    SET_COUNT
+};
 
 struct Settings {
     uint8_t v[SET_COUNT];  // índice do valor escolhido em cada opção
     Settings();            // valores padrão
     bool sound_on() const { return v[SET_VOLUME] != 0; }
+    bool led_on() const { return v[SET_LUZ] != 0; }
+    uint8_t contrast() const;          // contraste do OLED (0..255)
+    uint32_t sleep_after_ms() const;   // 0 = nunca dorme
+    uint32_t done_timeout_ms() const;  // 0 = "pronto" só some com clique ou nova mensagem
 };
 
 const char* setting_label(uint8_t id);               // "Volume"
@@ -25,29 +37,43 @@ uint8_t setting_sanitize(uint8_t id, int value);
 
 class SettingsMenu {
 public:
-    static constexpr uint8_t ITEMS = SET_COUNT + 1;  // + "Voltar" no fim
-    static constexpr uint8_t BACK = SET_COUNT;
+    // Página principal: as opções, depois "Extras" e "Voltar".
+    static constexpr uint8_t EXTRAS = SET_COUNT;
+    static constexpr uint8_t BACK = SET_COUNT + 1;
+    static constexpr uint8_t ITEMS = SET_COUNT + 2;
+    // Página Extras: o jogo e "Voltar".
+    static constexpr uint8_t EXTRA_GAME = 0;
+    static constexpr uint8_t EXTRA_BACK = 1;
+    static constexpr uint8_t EXTRA_ITEMS = 2;
     static constexpr uint32_t TIMEOUT_MS = 60000;    // 1 min parado: fecha sem salvar
 
     enum class Mode : uint8_t { Closed, List, Edit };
-    enum class Action : uint8_t { None, Saved, Exit };
+    enum class Page : uint8_t { Main, Extras };
+    enum class Action : uint8_t { None, Saved, Exit, Game };
 
     void open(uint32_t now_ms);
     void close() { mode_ = Mode::Closed; }
     // Clique: lista = desce o cursor (volta ao topo depois do último); opção = muda o valor.
     Action click(uint32_t now_ms);
-    // Segurar: lista = entra na opção ou sai ("Voltar"); opção = grava em `s` e volta.
+    // Segurar: lista = entra na opção / Extras / jogo, ou volta; opção = grava em `s` e volta.
     Action hold(Settings& s, uint32_t now_ms);
     // Fecha sozinho depois de TIMEOUT_MS sem botão. Devolve true se fechou agora.
     bool update(uint32_t now_ms);
+    void touch(uint32_t now_ms) { last_ms_ = now_ms; }  // jogando: não fecha
 
     bool is_open() const { return mode_ != Mode::Closed; }
     Mode mode() const { return mode_; }
+    Page page() const { return page_; }
     uint8_t cursor() const { return cursor_; }
     uint8_t draft() const { return draft_; }  // valor sendo escolhido (modo opção)
+    uint8_t item_count() const { return page_ == Page::Main ? ITEMS : EXTRA_ITEMS; }
+    const char* item_label(uint8_t i) const;
+    // Item i é uma opção com valor (mostra o valor à direita)?
+    bool item_is_setting(uint8_t i) const { return page_ == Page::Main && i < SET_COUNT; }
 
 private:
     Mode mode_ = Mode::Closed;
+    Page page_ = Page::Main;
     uint8_t cursor_ = 0;
     uint8_t draft_ = 0;
     uint32_t last_ms_ = 0;

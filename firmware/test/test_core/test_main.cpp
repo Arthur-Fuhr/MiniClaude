@@ -4,6 +4,8 @@
 #include "button.h"
 #include "device_state.h"
 #include "format.h"
+#include "game.h"
+#include "anim.h"
 #include "settings.h"
 
 void setUp() {}
@@ -374,6 +376,210 @@ void test_list_first_visible_keeps_cursor_on_screen() {
     TEST_ASSERT_EQUAL(2, list_first_visible(4, 5, 3));
 }
 
+void test_settings_new_options_defaults_keep_old_behavior() {
+    Settings s;
+    TEST_ASSERT_TRUE(s.led_on());
+    TEST_ASSERT_EQUAL(160, s.contrast());                  // Medio = o de antes
+    TEST_ASSERT_EQUAL(5UL * 60 * 1000, s.sleep_after_ms()); // 5 min, como era
+    TEST_ASSERT_EQUAL(0, s.done_timeout_ms());             // "pronto" não some sozinho
+    TEST_ASSERT_EQUAL_STRING("Medio", setting_value_text(SET_BRILHO, s.v[SET_BRILHO]));
+    TEST_ASSERT_EQUAL_STRING("5 min", setting_value_text(SET_DESCANSO, s.v[SET_DESCANSO]));
+    TEST_ASSERT_EQUAL_STRING("Nunca", setting_value_text(SET_PRONTO, s.v[SET_PRONTO]));
+}
+
+void test_settings_values_map_to_numbers() {
+    Settings s;
+    s.v[SET_BRILHO] = 0;
+    TEST_ASSERT_TRUE(s.contrast() < 160);
+    s.v[SET_BRILHO] = 2;
+    TEST_ASSERT_EQUAL(255, s.contrast());
+    s.v[SET_DESCANSO] = 0;
+    TEST_ASSERT_EQUAL(60000, s.sleep_after_ms());
+    s.v[SET_DESCANSO] = setting_options(SET_DESCANSO) - 1;
+    TEST_ASSERT_EQUAL_STRING("Nunca", setting_value_text(SET_DESCANSO, s.v[SET_DESCANSO]));
+    TEST_ASSERT_EQUAL(0, s.sleep_after_ms());
+    s.v[SET_PRONTO] = 1;
+    TEST_ASSERT_EQUAL(60000, s.done_timeout_ms());
+    s.v[SET_LUZ] = 0;
+    TEST_ASSERT_FALSE(s.led_on());
+    // chaves de gravação: diferentes e curtas (NVS aceita até 15 letras)
+    for (uint8_t i = 0; i < SET_COUNT; i++) {
+        TEST_ASSERT_TRUE(strlen(setting_key(i)) > 0 && strlen(setting_key(i)) <= 15);
+        for (uint8_t j = 0; j < i; j++) TEST_ASSERT_TRUE(strcmp(setting_key(i), setting_key(j)) != 0);
+    }
+}
+
+void test_menu_extras_page_and_game() {
+    SettingsMenu m;
+    Settings s;
+    m.open(0);
+    TEST_ASSERT_EQUAL_STRING("Extras", m.item_label(SettingsMenu::EXTRAS));
+    TEST_ASSERT_EQUAL_STRING("Voltar", m.item_label(SettingsMenu::BACK));
+    TEST_ASSERT_TRUE(m.item_is_setting(SET_VOLUME));
+    TEST_ASSERT_FALSE(m.item_is_setting(SettingsMenu::EXTRAS));
+    while (m.cursor() != SettingsMenu::EXTRAS) m.click(1);
+    TEST_ASSERT_TRUE(m.hold(s, 2) == SettingsMenu::Action::None);
+    TEST_ASSERT_TRUE(m.page() == SettingsMenu::Page::Extras);
+    TEST_ASSERT_EQUAL(0, m.cursor());
+    TEST_ASSERT_EQUAL(SettingsMenu::EXTRA_ITEMS, m.item_count());
+    TEST_ASSERT_FALSE(m.item_is_setting(0));
+    TEST_ASSERT_TRUE(m.hold(s, 3) == SettingsMenu::Action::Game);  // abre o jogo
+    TEST_ASSERT_TRUE(m.is_open());                                 // menu continua por baixo
+    m.click(4);
+    TEST_ASSERT_EQUAL(SettingsMenu::EXTRA_BACK, m.cursor());
+    m.click(5);
+    TEST_ASSERT_EQUAL(0, m.cursor());                              // dá a volta
+    m.click(6);
+    TEST_ASSERT_TRUE(m.hold(s, 7) == SettingsMenu::Action::None);  // Voltar das Extras
+    TEST_ASSERT_TRUE(m.page() == SettingsMenu::Page::Main);
+    TEST_ASSERT_EQUAL(SettingsMenu::EXTRAS, m.cursor());           // volta em cima de Extras
+    m.close();
+    m.open(8);
+    TEST_ASSERT_TRUE(m.page() == SettingsMenu::Page::Main);
+}
+
+// ---------- "pronto" some sozinho ----------
+void test_done_timeout_counts_from_when_alert_reaches_front() {
+    DeviceState s = connected_state(0);
+    DoneTimeout d;
+    TEST_ASSERT_FALSE(d.due(s, 0, 60000));
+    s.apply("{\"t\":\"alert\",\"kind\":\"done\",\"proj\":\"p\",\"sid\":\"a\"}", 1000);
+    s.apply("{\"t\":\"alert\",\"kind\":\"done\",\"proj\":\"q\",\"sid\":\"b\"}", 1000);
+    TEST_ASSERT_FALSE(d.due(s, 1000, 60000));
+    TEST_ASSERT_FALSE(d.due(s, 1000, 0));                  // 0 = nunca
+    TEST_ASSERT_FALSE(d.due(s, 60999, 60000));
+    TEST_ASSERT_TRUE(d.due(s, 61000, 60000));
+    s.ack();                                               // tirou o primeiro
+    TEST_ASSERT_FALSE(d.due(s, 61000, 60000));             // o segundo conta do zero
+    TEST_ASSERT_TRUE(d.due(s, 121000, 60000));
+}
+
+void test_done_timeout_ignores_waiting_alerts() {
+    DeviceState s = connected_state(0);
+    DoneTimeout d;
+    s.apply("{\"t\":\"alert\",\"kind\":\"waiting\",\"proj\":\"p\",\"sid\":\"a\"}", 0);
+    TEST_ASSERT_FALSE(d.due(s, 0, 60000));
+    TEST_ASSERT_FALSE(d.due(s, 999999, 60000));            // esperando você: só some com resposta
+}
+
+void test_idle_custom_time_and_never() {
+    DeviceState s = connected_state(0);
+    Idle idle;
+    idle.touch(0);
+    TEST_ASSERT_FALSE(idle.update(s, 59000, 60000));
+    TEST_ASSERT_TRUE(idle.update(s, 60001, 60000));
+    TEST_ASSERT_FALSE(idle.update(s, 99999999, 0));        // 0 = nunca dorme
+}
+
+// ---------- joguinho do pulo ----------
+void test_game_starts_with_click_and_jumps() {
+    Game g;
+    g.reset(42);
+    TEST_ASSERT_TRUE(g.state() == Game::State::Ready);
+    g.step(500);
+    TEST_ASSERT_EQUAL(0, g.score());                       // parado até clicar
+    g.press();
+    TEST_ASSERT_TRUE(g.state() == Game::State::Running);
+    g.step(20);
+    TEST_ASSERT_FALSE(g.on_ground());                      // o 1º clique já pula
+    float peak = 0;
+    for (int i = 0; i < 40; i++) {
+        g.step(20);
+        if (g.height() > peak) peak = g.height();
+    }
+    TEST_ASSERT_TRUE(peak > 25 && peak < 34);              // cabe na parte azul
+    TEST_ASSERT_TRUE(g.on_ground());
+    TEST_ASSERT_TRUE(g.score() > 0);
+}
+
+void test_game_no_double_jump_in_air() {
+    Game g;
+    g.reset(1);
+    g.press();
+    g.step(100);
+    float h = g.height();
+    g.press();                                             // no ar: ignora
+    g.step(20);
+    TEST_ASSERT_TRUE(g.height() < h + 5);
+}
+
+void test_game_hitting_obstacle_ends_and_restart_waits() {
+    Game g;
+    g.reset(7);
+    g.press();
+    for (int i = 0; i < 50; i++) g.step(20);               // aterrissa
+    g.set_spawn_in(10000);
+    g.add_obstacle(Game::HIT_X1 + 2, 8, 8, Game::Kind::Bug);
+    for (int i = 0; i < 20 && g.state() == Game::State::Running; i++) g.step(20);
+    TEST_ASSERT_TRUE(g.state() == Game::State::Over);
+    uint32_t sc = g.score();
+    g.step(100);
+    TEST_ASSERT_EQUAL(sc, g.score());                      // parado depois de perder
+    g.press();                                             // cedo demais: ignora
+    TEST_ASSERT_TRUE(g.state() == Game::State::Over);
+    g.step(Game::RESTART_MS);
+    g.press();
+    TEST_ASSERT_TRUE(g.state() == Game::State::Running);
+    TEST_ASSERT_EQUAL(0, g.obstacle_count());
+}
+
+void test_game_jump_clears_obstacle() {
+    Game g;
+    g.reset(7);
+    g.press();
+    for (int i = 0; i < 50; i++) g.step(20);
+    g.set_spawn_in(10000);
+    g.add_obstacle(Game::HIT_X1 + 15, 8, 10, Game::Kind::Erro);  // obstáculo mais alto
+    g.press();                                             // pula na hora certa
+    for (int i = 0; i < 60; i++) g.step(20);
+    TEST_ASSERT_TRUE(g.state() == Game::State::Running);
+}
+
+void test_game_spawns_and_speeds_up() {
+    Game g;
+    g.reset(3);
+    g.press();
+    float v0 = g.speed();
+    bool seen = false;
+    // corre sem pular nunca: uma hora bate, mas antes aparece obstáculo
+    for (int i = 0; i < 2000 && g.state() == Game::State::Running; i++) {
+        g.step(20);
+        if (g.obstacle_count()) seen = true;
+    }
+    TEST_ASSERT_TRUE(seen);
+    TEST_ASSERT_TRUE(g.state() == Game::State::Over);
+    Game f;
+    f.reset(3);
+    f.press();
+    for (int i = 0; i < 3000; i++) {                       // sempre pulando: anda bastante
+        if (f.on_ground()) f.press();
+        f.step(20);
+        f.set_spawn_in(10000);
+    }
+    TEST_ASSERT_TRUE(f.speed() > v0);
+    TEST_ASSERT_TRUE(f.speed() <= Game::SPEED_MAX);
+}
+
+// Dá pra jogar: um "jogador" simples que pula quando o obstáculo chega perto
+// sobrevive 2 minutos em várias partidas (nenhum obstáculo impossível).
+void test_game_is_beatable() {
+    for (uint32_t seed = 1; seed <= 20; seed++) {
+        Game g;
+        g.reset(seed * 2654435761u);
+        g.press();
+        for (int i = 0; i < 6000 && g.state() == Game::State::Running; i++) {
+            if (g.on_ground()) {
+                for (uint8_t k = 0; k < g.obstacle_count(); k++) {
+                    float gap = g.obstacle(k).x - Game::HIT_X1;
+                    if (gap > 0 && gap < g.speed() * 60) { g.press(); break; }
+                }
+            }
+            g.step(20);
+        }
+        TEST_ASSERT_TRUE_MESSAGE(g.state() == Game::State::Running, "partida impossivel");
+    }
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -410,5 +616,17 @@ int main() {
     RUN_TEST(test_menu_back_item_exits);
     RUN_TEST(test_menu_closes_after_a_minute_without_saving);
     RUN_TEST(test_list_first_visible_keeps_cursor_on_screen);
+    RUN_TEST(test_settings_new_options_defaults_keep_old_behavior);
+    RUN_TEST(test_settings_values_map_to_numbers);
+    RUN_TEST(test_menu_extras_page_and_game);
+    RUN_TEST(test_done_timeout_counts_from_when_alert_reaches_front);
+    RUN_TEST(test_done_timeout_ignores_waiting_alerts);
+    RUN_TEST(test_idle_custom_time_and_never);
+    RUN_TEST(test_game_starts_with_click_and_jumps);
+    RUN_TEST(test_game_no_double_jump_in_air);
+    RUN_TEST(test_game_hitting_obstacle_ends_and_restart_waits);
+    RUN_TEST(test_game_jump_clears_obstacle);
+    RUN_TEST(test_game_spawns_and_speeds_up);
+    RUN_TEST(test_game_is_beatable);
     return UNITY_END();
 }

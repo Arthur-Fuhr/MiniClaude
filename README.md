@@ -48,7 +48,13 @@ python -m miniclaude run                # deixa rodando
 - No menu, **clique** desce pra próxima opção; **segurar** entra na opção.
 - Dentro da opção, **clique** muda o valor; **segurar** confirma (fica salvo mesmo desligando) e volta pra lista.
 - **Voltar** (último item) + segurar: sai do menu. Sem mexer por 1 minuto, ele fecha sozinho sem salvar.
-- Opções: **Volume** (Ligado/Desligado) — desligado, o aparelho não faz som nenhum.
+- Opções:
+  - **Volume** (Ligado/Desligado): desligado, o aparelho não faz som nenhum.
+  - **Brilho** (Baixo/Medio/Alto) da tela.
+  - **Luz** (Ligada/Desligada): o LED colorido.
+  - **Descanso** (1 min/5 min/15 min/Nunca): quanto tempo parado até o bonequinho dormir.
+  - **Pronto some** (Nunca/1 min/5 min): o aviso PRONTO! sai sozinho depois desse tempo.
+- **Extras → Jogo do pulo**: o bonequinho corre e pula bugs e blocos de erro. Clique pula (e recomeça depois de perder), segurar sai. O recorde fica salvo.
 
 ## Alertas
 

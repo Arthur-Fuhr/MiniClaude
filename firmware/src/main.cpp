@@ -29,6 +29,18 @@ static Idle idle;                 // descanso: bonequinho grande dormindo
 static bool asleep = false;
 static Settings cfg;              // Configurações (salvas na memória que não apaga)
 static SettingsMenu menu;
+static Game game;                 // joguinho do pulo (Configurações → Extras)
+static bool playing = false;
+static uint32_t game_last = 0;
+static uint32_t best = 0;         // recorde (salvo na NVS)
+static DoneTimeout done_timeout;  // "Pronto some" sozinho
+
+// Aplica as configurações no hardware (som, luz, brilho).
+static void apply_settings() {
+    feedback_set_sound(cfg.sound_on());
+    feedback_set_led(cfg.led_on());
+    oled.setContrast(cfg.contrast());
+}
 
 static void read_serial(uint32_t now) {
     while (Serial.available()) {
@@ -52,9 +64,9 @@ void setup() {
     pinMode(PIN_BUTTON, INPUT_PULLUP);
     feedback_begin();
     settings_load(cfg);
-    feedback_set_sound(cfg.sound_on());
+    best = settings_load_best();
     oled.begin();
-    oled.setContrast(160);
+    apply_settings();
     Serial.println("{\"t\":\"hello\",\"fw\":\"" FW_VERSION "\"}");
     boot_start = millis();
 }
@@ -66,6 +78,19 @@ void loop() {
     if (booting) idle.touch(now);
 
     ButtonEvent ev = button.update(now, digitalRead(PIN_BUTTON) == LOW);
+    if (playing && ev != ButtonEvent::None) {
+        // Jogando: clique pula (ou recomeça), segurar volta pro menu Extras.
+        idle.touch(now);
+        if (ev == ButtonEvent::Short) {
+            game.press();
+            feedback_click(now);
+        } else {
+            playing = false;
+            menu.touch(now);
+            feedback_click(now);
+        }
+        ev = ButtonEvent::None;
+    }
     if (menu.is_open() && ev != ButtonEvent::None) {
         // Menu de configurações aberto: o botão só mexe nele.
         // O bipe do clique já usa o volume novo: desligou, confirma em silêncio.
@@ -73,7 +98,11 @@ void loop() {
         SettingsMenu::Action a = ev == ButtonEvent::Short ? menu.click(now) : menu.hold(cfg, now);
         if (a == SettingsMenu::Action::Saved) {
             settings_save(cfg);
-            feedback_set_sound(cfg.sound_on());
+            apply_settings();
+        } else if (a == SettingsMenu::Action::Game) {
+            playing = true;
+            game.reset(esp_random());
+            game_last = now;
         } else if (a == SettingsMenu::Action::Exit) {
             slide_start = now;  // tela CONFIG volta deslizando
         }
@@ -110,8 +139,28 @@ void loop() {
             break;
     }
     if (muted && now - muted_at > MUTE_MS) muted = false;
+    if (playing) {
+        bool was_over = game.state() == Game::State::Over;
+        game.step(now - game_last);
+        game_last = now;
+        if (!was_over && game.state() == Game::State::Over) {
+            feedback_beep(now, 300, 250);  // bateu: bipe grave
+            if (game.score() > best) {
+                best = game.score();
+                settings_save_best(best);
+            }
+        }
+        menu.touch(now);
+        idle.touch(now);
+    }
     menu.update(now);  // 1 min sem botão: fecha sem salvar
-    asleep = !booting && !menu.is_open() && idle.update(state, now);
+    asleep = !booting && !menu.is_open() && idle.update(state, now, cfg.sleep_after_ms());
+
+    // "Pronto some": tira o alerta "pronto" da frente depois do tempo escolhido
+    if (done_timeout.due(state, now, cfg.done_timeout_ms()) && alert_visible(state, now, booting)) {
+        state.ack();
+        Serial.println("{\"t\":\"ack\"}");
+    }
 
     // Entrada animada sem travar: a serial e o botão continuam sendo lidos acima.
     if (booting) feedback_boot(now - boot_start);
@@ -120,6 +169,7 @@ void loop() {
     if (now - last_draw >= 50) {
         last_draw = now;
         if (booting) ui_boot(oled, now - boot_start);
-        else ui_draw(oled, state, now, muted, screen, slide_start, asleep, cfg, menu);
+        else ui_draw(oled, state, now, muted, screen, slide_start, asleep, cfg, menu,
+                     playing ? &game : nullptr, best);
     }
 }
