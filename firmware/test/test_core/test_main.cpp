@@ -147,8 +147,8 @@ void test_now_state_and_time() {
 
 void test_long_project_is_truncated_safely() {
     DeviceState s;
-    TEST_ASSERT_TRUE(s.apply("{\"t\":\"alert\",\"kind\":\"done\",\"proj\":\"ABCDEFGHIJKLMNOPQRSTUVWXYZ\",\"sid\":\"123456789012\"}", 1));
-    TEST_ASSERT_EQUAL(16, (int)strlen(s.current()->proj));
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"alert\",\"kind\":\"done\",\"proj\":\"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123\",\"sid\":\"123456789012\"}", 1));
+    TEST_ASSERT_EQUAL(24, (int)strlen(s.current()->proj));
     TEST_ASSERT_EQUAL(8, (int)strlen(s.current()->sid));
 }
 

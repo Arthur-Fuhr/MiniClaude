@@ -29,10 +29,17 @@ static void draw_muted_icon(U8G2& g, int x) {
 
 static void draw_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const char* title) {
     g.setFont(u8g2_font_6x12_tf);
-    g.drawStr(0, 11, title);
     char clk[8];
     clock_text(s, now_ms, clk, sizeof clk);
     g.drawStr(128 - g.getStrWidth(clk), 11, clk);
+    // título cortado pra caber antes da hora (nomes de sessão podem ser longos)
+    char t[32];
+    strncpy(t, title, sizeof t - 1);
+    t[sizeof t - 1] = '\0';
+    int avail = 128 - g.getStrWidth(clk) - 4;
+    size_t n = strlen(t);
+    while (n > 0 && g.getStrWidth(t) > avail) t[--n] = '\0';
+    g.drawStr(0, 11, t);
     int x = 128 - g.getStrWidth(clk) - 4;
     if (now_ms - s.last_msg_ms > PC_TIMEOUT_MS || s.last_msg_ms == 0) {
         x -= g.getStrWidth("PC?");

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import Literal
 
-PROJ_MAX = 16
+PROJ_MAX = 24
 SID_LEN = 8
 
 
