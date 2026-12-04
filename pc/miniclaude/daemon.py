@@ -130,7 +130,7 @@ def main(argv=None) -> int:
     from .config import DEFAULT_PATH, load_config, save_config
     from .hook_server import PORT, start_hook_server
     from .serial_link import SerialLink, find_port
-    from .usage_api import fetch_limits, read_oauth_token
+    from .usage_api import TokenStore, fetch_limits
 
     ap = argparse.ArgumentParser(prog="miniclaude")
     ap.add_argument("--connect-account", action="store_true")
@@ -148,7 +148,7 @@ def main(argv=None) -> int:
         save_config(DEFAULT_PATH, cfg)
 
     claude_dir = Path.home() / ".claude"
-    token_getter = (lambda: read_oauth_token(claude_dir)) if cfg["account_connected"] else (lambda: None)
+    token_getter = TokenStore(claude_dir).get if cfg["account_connected"] else (lambda: None)
     if cfg["account_connected"] and not token_getter():
         log.warning("login do Claude não encontrado: limite do plano vai aparecer como --%")
 

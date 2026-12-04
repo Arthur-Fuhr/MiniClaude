@@ -7,12 +7,15 @@ Nunca registrar o token em log.
 from __future__ import annotations
 
 import json
+import logging
+import os
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -29,6 +32,77 @@ def read_oauth_token(claude_dir: Path) -> str | None:
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return tok if isinstance(tok, str) and tok else None
+
+
+# Mesmos valores que o Claude Code de terminal usa pra renovar o login.
+TOKEN_URL = "https://platform.claude.com/v1/oauth/token"
+CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
+REFRESH_MARGIN_S = 300
+RETRY_AFTER_FAIL_S = 300
+
+
+def _post_json(url: str, body: dict) -> dict:
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json",
+                                          "User-Agent": "miniclaude/0.1"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read())
+
+
+class TokenStore:
+    """Lê o login do Claude Code e renova quando está pra expirar.
+
+    O refresh token muda a cada renovação, então o novo é gravado de volta no
+    mesmo arquivo (de forma atômica, preservando o resto) pra o `claude` de
+    terminal continuar funcionando.
+    """
+
+    def __init__(self, claude_dir: Path, post=_post_json, now=None):
+        import time
+        self.path = Path(claude_dir) / ".credentials.json"
+        self.post = post
+        self.now = now or time.time
+        self._next_try = 0.0
+
+    def _read(self) -> dict | None:
+        try:
+            d = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return d if isinstance(d, dict) and isinstance(d.get("claudeAiOauth"), dict) else None
+
+    def get(self) -> str | None:
+        d = self._read()
+        if d is None:
+            return None
+        o = d["claudeAiOauth"]
+        token = o.get("accessToken") or None
+        left = (o.get("expiresAt") or 0) / 1000 - self.now()
+        if left > REFRESH_MARGIN_S:
+            return token
+        if self.now() >= self._next_try and self._refresh(d):
+            return self._read()["claudeAiOauth"]["accessToken"]
+        return token if left > 0 else None
+
+    def _refresh(self, d: dict) -> bool:
+        o = d["claudeAiOauth"]
+        body = {"grant_type": "refresh_token", "refresh_token": o.get("refreshToken"),
+                "client_id": CLIENT_ID, "scope": " ".join(o.get("scopes") or [])}
+        try:
+            r = self.post(TOKEN_URL, body)
+            acc, exp = r["access_token"], float(r["expires_in"])
+        except Exception:
+            self._next_try = self.now() + RETRY_AFTER_FAIL_S
+            log.warning("não consegui renovar o login do Claude (tento de novo em 5 min)")
+            return False
+        o["accessToken"] = acc
+        o["refreshToken"] = r.get("refresh_token") or o.get("refreshToken")
+        o["expiresAt"] = int((self.now() + exp) * 1000)
+        tmp = self.path.with_name(self.path.name + ".miniclaude-tmp")
+        tmp.write_text(json.dumps(d, indent=2), encoding="utf-8")
+        os.replace(tmp, self.path)
+        log.info("login do Claude renovado")
+        return True
 
 
 def _util(block) -> int | None:
