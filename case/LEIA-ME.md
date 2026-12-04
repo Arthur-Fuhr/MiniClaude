@@ -13,7 +13,14 @@ Tamanho: 38 × 66,5 × 45 mm. Modelo em `miniclaude-caixa.3dm` (Rhino 8), gerado
 | `stl/miniclaude-base.stl` | O piso com os apoios do ESP32 e o suporte do LED | Deitada (já vem assim) |
 | `stl/miniclaude-tecla.stl` | Capinha redonda do botão (vai por cima do pino preto) | Com o topo na mesa (já vem assim) |
 
-Nenhuma peça precisa de suporte.
+Nenhuma peça precisa de suporte. Conferido com `python checar_suporte.py stl/<peça>.stl`,
+que lista toda parte virada pra baixo com mais de 45°:
+
+- As partes que ficariam penduradas (moldura do botão e ponta dos trilhos da tela) ganharam rampas de 45° até a parede.
+- As quinas do teto têm arredondamento de 1 mm, porque elas ficam na mesa.
+- O resto são pontes curtas (até 23 mm, apoiadas nas duas pontas: janela da tela, furo do USB, fendas do som e fundo do bolso do botão) e detalhes de menos de 1 mm. Tudo imprime sem suporte.
+
+Se o fatiador sugerir suporte, deixe desligado. No máximo, use "só tocando a mesa".
 
 ## Configuração sugerida (bico de 0,4 mm)
 

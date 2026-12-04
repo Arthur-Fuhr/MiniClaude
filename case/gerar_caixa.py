@@ -54,7 +54,9 @@ ANG = 12.0                 # inclinacao da frente (graus)
 T = 2.0                    # parede
 LID = 2.0                  # espessura do piso (base)
 CLR = 0.3                  # folga base <-> capa
-R_EDGE = 3.5               # arredondamento das quinas
+R_EDGE = 3.5               # arredondamento das quinas em pe
+R_TOP = 1.0                # arredondamento das quinas do teto (pequeno: a capa
+                           # imprime de cabeca pra baixo e essas quinas ficam na mesa)
 IW = 34.0                  # largura interna (ESP32 + jumpers + botao)
 
 A = math.radians(ANG)
@@ -147,6 +149,17 @@ def prism_yz(pts_yz, x0, x1):
     return b
 
 
+def prism_xz(pts_xz, y0, y1):
+    pts = List[G.Point3d]()
+    for (x, z) in pts_xz + [pts_xz[0]]:
+        pts.Add(G.Point3d(x, 0, z))
+    ext = G.Extrusion.Create(G.PolylineCurve(pts), y1 - y0, True)
+    b = ext.ToBrep(True)
+    bb = b.GetBoundingBox(True)
+    b.Translate(G.Vector3d(0, y0 - bb.Min.Y, 0))
+    return b
+
+
 PANEL = G.Plane(G.Point3d(0, 0, 0), G.Vector3d(1, 0, 0), G.Vector3d(0, sA, cA))
 XF = G.Transform.PlaneToPlane(G.Plane.WorldXY, PANEL)
 
@@ -193,15 +206,17 @@ def inter(a, b, name="?"):
     return biggest(list(r))
 
 
-def fillet_upper(b, r):
+def fillet_upper(b, r_pe, r_teto):
+    """Arredonda as quinas em pe com r_pe e as do teto com r_teto (as de baixo ficam retas)."""
     idx = List[System.Int32]()
     rad = List[System.Double]()
     for i in range(b.Edges.Count):
         e = b.Edges[i]
-        if e.PointAtStart.Z < 0.01 and e.PointAtEnd.Z < 0.01:
+        z0, z1 = e.PointAtStart.Z, e.PointAtEnd.Z
+        if z0 < 0.01 and z1 < 0.01:
             continue
         idx.Add(i)
-        rad.Add(r)
+        rad.Add(r_pe if abs(z1 - z0) > 1.0 else r_teto)
     res = G.Brep.CreateFilletEdges(b, idx, rad, rad, G.BlendType.Fillet, G.RailType.RollingBall, TOL)
     if res and len(res) > 0:
         return res[0]
@@ -221,7 +236,7 @@ def cavity(off):
                     -XR + t, XR - t)
 
 
-outer = fillet_upper(prism_yz([(0, 0), (D, 0), (D, H), (H * tA, H)], -XR, XR), R_EDGE)
+outer = fillet_upper(prism_yz([(0, 0), (D, 0), (D, H), (H * tA, H)], -XR, XR), R_EDGE, R_TOP)
 below = box(-100, 100, -100, 200, -5, 0)
 
 # ================= CAPA =================
@@ -239,8 +254,18 @@ for su in (-1, 1):
     # entrada chanfrada na aba de tras, pra placa entrar facil
     ca.append(loc(prism_yz([(S0, ZL - 0.8), (S0 + 1.5, ZL - 0.8), (S0 + 1.5, ZL)],
                            min(su * (OLED_W / 2 - 1.2), su * (ou + 0.1)), max(su * (OLED_W / 2 - 1.2), su * (ou + 0.1)))))
+    # rampa em cima do trilho ate a parede: a capa imprime de cabeca pra baixo e
+    # sem isso a ponta do trilho ficaria pendurada no ar
+    dep = (ZG + 0.1) - (ZL - 0.8)
+    ca.append(loc(prism_yz([(S1 + 1.6, ZL - 0.8), (S1 + 1.6, ZG + 0.1), (S1 + 1.6 + dep * 1.3, ZG + 0.1)],
+                           min(su * (OLED_W / 2 - 2.5), su * (ou + 1.4)), max(su * (OLED_W / 2 - 2.5), su * (ou + 1.4)))))
 # --- botao: bolso com moldura e travinhas de clique em cima e embaixo
 ca.append(box(X_SW0, XR_IN + 0.1, BTN_Y - bh - 1.2, BTN_Y + bh + 1.2, BTN_Z - bh - 1.2, BTN_Z + bh + 1.2))
+# rampa de 45 graus em cima da moldura ate a parede (mesmo motivo)
+z_fr = BTN_Z + bh + 1.2
+w_fr = XR_IN + 0.1 - X_SW0
+ca.append(prism_xz([(X_SW0, z_fr), (XR_IN + 0.1, z_fr), (XR_IN + 0.1, z_fr + w_fr)],
+                   BTN_Y - bh - 1.2, BTN_Y + bh + 1.2))
 capa = union(ca, "capa+")
 capa = inter(capa, outer, "capa x fora")
 
