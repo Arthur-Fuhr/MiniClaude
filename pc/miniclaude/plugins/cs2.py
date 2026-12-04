@@ -61,8 +61,11 @@ class Cs2State:
             f["ph"] = "-"
         else:
             f["ph"] = _PHASES.get(rnd.get("phase"), "-")
-        f["ct"] = _int((mp.get("team_ct") or {}).get("score"))
-        f["tt"] = _int((mp.get("team_t") or {}).get("score"))
+        for key, team in (("ct", "team_ct"), ("tt", "team_t")):  # sem o placar: mantém
+            if isinstance(mp.get(team), dict) and "score" in mp[team]:
+                f[key] = _int(mp[team]["score"])
+            else:
+                f.setdefault(key, 0)
 
         st = player.get("state") if isinstance(player.get("state"), dict) else None
         if st is not None and me and str(player.get("steamid")) == me:
