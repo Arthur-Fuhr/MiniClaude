@@ -24,8 +24,21 @@ def clear_msg(sid: str) -> bytes:
     return _encode({"t": "clear", "sid": sid[:SID_LEN]})
 
 
-def now_msg(state: Literal["working", "idle", "waiting"]) -> bytes:
-    return _encode({"t": "now", "state": state})
+def now_msg(state: Literal["working", "idle", "waiting"], n: str | None = None,
+            act: str | None = None, since: int | None = None) -> bytes:
+    msg = {"t": "now", "state": state}
+    for k, v in (("n", n), ("act", act), ("since", since)):
+        if v is not None:
+            msg[k] = v
+    return _encode(msg)
+
+
+def sessions_msg(items: list[dict]) -> bytes:
+    return _encode({"t": "sessions", "items": items})
+
+
+def pace_msg(l1: str, l2: str, l3: str) -> bytes:
+    return _encode({"t": "pace", "l1": l1, "l2": l2, "l3": l3})
 
 
 def time_msg(epoch: int, tz: int) -> bytes:

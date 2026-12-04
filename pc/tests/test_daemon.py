@@ -204,3 +204,44 @@ def test_set_token_getter_forces_next_fetch():
     d.set_token_getter(lambda: "novo")
     d.tick(now=1)
     assert calls == ["novo"]
+
+
+# ---- telas Sessões / Agora / Ritmo ----
+def _transcript_with_tool(tmp_path):
+    p = tmp_path / "s.jsonl"
+    p.write_text(json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Edit", "input": {"file_path": "/a/ui.cpp"}}]}}) + "\n", encoding="utf-8")
+    return str(p)
+
+
+def test_heartbeat_sends_sessions_now_and_pace(tmp_path):
+    clock = [1000.0]
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: "t",
+               fetch=lambda t: Limits(78, 31, 6120), today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    d.on_hook_event({"hook_event_name": "UserPromptSubmit", "session_id": "s1", "cwd": "/a/Proj",
+                     "transcript_path": _transcript_with_tool(tmp_path)})
+    d.tick(now=0)
+    clock[0] = 1030.0
+    d.link.sent.clear()
+    d.tick(now=5)
+    sent = {m["t"]: m for m in d.link.sent}
+    assert sent["sessions"]["items"] == [{"n": "Proj", "s": "w", "ago": 30}]
+    assert sent["now"] == {"t": "now", "state": "working", "n": "Proj", "act": "Editando ui.cpp", "since": 30}
+    assert sent["pace"]["l1"].startswith("5h: 78%")
+
+
+def test_now_says_parado_after_stop():
+    clock = [0.0]
+    d = Daemon(link=FakeLink(), tally=FakeTally(), token_getter=lambda: None, fetch=lambda t: None,
+               today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    d.on_hook_event({"hook_event_name": "Stop", "session_id": "s1", "cwd": "/a/Proj"})
+    d.tick(now=0)
+    now = [m for m in d.link.sent if m["t"] == "now"][-1]
+    assert now["act"] == "Parado" and now["state"] == "idle"
+
+
+def test_now_without_sessions():
+    d, _ = make()
+    d.tick(now=0)
+    now = [m for m in d.link.sent if m["t"] == "now"][-1]
+    assert now["act"] == "Nenhuma sessao"

@@ -8,7 +8,11 @@ import time
 from datetime import date, datetime
 
 from .alerts import handle_hook_event
-from .protocol import SID_LEN, clear_msg, parse_device_line, time_msg, usage_msg
+from .activity import ActivityReader
+from .pace import PaceTracker
+from .protocol import (SID_LEN, clear_msg, now_msg, pace_msg, parse_device_line, sessions_msg,
+                       time_msg, usage_msg)
+from .sessions import SessionTracker
 
 log = logging.getLogger(__name__)
 
@@ -27,7 +31,10 @@ class Daemon:
         self.fetch = fetch
         self.today = today
         self.wall = wall
-        self._waiting: dict[str, float] = {}  # session_id completo -> quando pediu permissão
+        self._waiting: dict[str, float] = {}
+        self.sessions = SessionTracker()
+        self.activity = ActivityReader()
+        self.pace = PaceTracker()  # session_id completo -> quando pediu permissão
         self._events: list[dict] = []
         self._lock = threading.Lock()
         self._limits = None
@@ -74,6 +81,7 @@ class Daemon:
         for ev in events:
             log.info("evento %s (%s)", ev.get("hook_event_name"), str(ev.get("session_id", ""))[:8])
             sid = ev.get("session_id")
+            self.sessions.on_event(ev, self.wall())
             msgs = handle_hook_event(ev)
             for m in msgs:
                 self._track(m)
@@ -88,6 +96,7 @@ class Daemon:
             self._next_limits = now + LIMITS_EVERY_S
             token = self.token_getter()
             self._limits = self.fetch(token) if token else None
+            self.pace.add(self.wall(), self._limits)
 
         if replay or self._next_beat is None or now >= self._next_beat:
             self._next_beat = now + HEARTBEAT_S
@@ -107,6 +116,25 @@ class Daemon:
                                  lim.reset_5h_s if lim else None))
         local = datetime.now().astimezone()
         self.link.send(time_msg(int(local.timestamp()), int(local.utcoffset().total_seconds())))
+        self._send_screens()
+
+    def _send_screens(self) -> None:
+        """Telas Sessões, Agora e Ritmo: o PC manda os textos prontos."""
+        wall = self.wall()
+        self.link.send(sessions_msg(self.sessions.items(wall)))
+        cur = self.sessions.current(wall)
+        if cur is None:
+            m = now_msg("idle", n="", act="Nenhuma sessao", since=0)
+        else:
+            state = {"w": "working", "a": "waiting"}.get(cur["s"], "idle")
+            if cur["s"] == "w":
+                act = self.activity.last(cur.get("transcript")) or "Pensando..."
+            else:
+                act = "Esperando voce" if cur["s"] == "a" else "Parado"
+            m = now_msg(state, n=cur["n"], act=act, since=int(wall - cur["since"]))
+        self._now_msg = m
+        self.link.send(m)
+        self.link.send(pace_msg(*self.pace.lines(wall, self._limits)))
 
     def _clear_answered_permissions(self) -> None:
         """O usuário aprovou/negou no app: a sessão voltou a escrever no transcript."""

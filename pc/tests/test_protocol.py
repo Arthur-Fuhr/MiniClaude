@@ -37,3 +37,11 @@ def test_parse_device_line():
     assert parse_device_line(b"garbage boot log\n") is None
     assert parse_device_line(b'{"x":1}\n') is None
     assert parse_device_line(b"\xff\xfe\n") is None
+
+
+def test_new_screen_messages():
+    from miniclaude.protocol import now_msg, pace_msg, sessions_msg
+    assert json.loads(sessions_msg([{"n": "A", "s": "w", "ago": 3}])) == {"t": "sessions", "items": [{"n": "A", "s": "w", "ago": 3}]}
+    assert json.loads(now_msg("working", n="Sessao", act="Lendo x", since=5)) == {
+        "t": "now", "state": "working", "n": "Sessao", "act": "Lendo x", "since": 5}
+    assert json.loads(pace_msg("a", "b", "c")) == {"t": "pace", "l1": "a", "l2": "b", "l3": "c"}
