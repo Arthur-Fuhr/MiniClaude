@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "miniclaude"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["pyserial>=3.5", "tzdata"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools]
+packages = ["miniclaude"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
