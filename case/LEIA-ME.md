@@ -11,7 +11,7 @@ Tamanho: 38 × 66,5 × 45 mm. Modelo em `miniclaude-caixa.3dm` (Rhino 8), gerado
 |---|---|---|
 | `stl/miniclaude-capa.stl` | A caixa (aberta embaixo) | De cabeça pra baixo, com o teto na mesa (já vem assim) |
 | `stl/miniclaude-base.stl` | O piso com os apoios do ESP32 e o suporte do LED | Deitada (já vem assim) |
-| `stl/miniclaude-tecla.stl` | Capinha redonda do botão (vai por cima do pino preto) | Com o topo na mesa (já vem assim) |
+| `stl/miniclaude-tecla.stl` | Capinha redonda do botão, de ponta arredondada (vai por cima do pino preto) | Em pé, com o furo na mesa e a ponta pra cima (já vem assim) |
 
 Nenhuma peça precisa de suporte. Conferido com `python checar_suporte.py stl/<peça>.stl`,
 que lista toda parte virada pra baixo com mais de 45°:

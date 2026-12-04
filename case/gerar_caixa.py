@@ -315,7 +315,19 @@ base = union(bumps, "calombos")
 # ================= TECLA =================
 x_cap0 = XR - CAP_REB + 0.4                    # 0,4 de folga no fundo do rebaixo
 x_stem1 = XR_IN + STEM_H                        # ponta do pino preto
-tecla = cyl_x(BTN_Y, BTN_Z, x_cap0, x_stem1 + 1.0, CAP_D / 2)
+CAP_TOPO = 2.0                                  # topo da capinha acima da ponta do pino
+CAP_R = 2.0                                     # arredondamento da ponta da capinha
+tecla = cyl_x(BTN_Y, BTN_Z, x_cap0, x_stem1 + CAP_TOPO, CAP_D / 2)
+_ie = List[System.Int32]()
+_ir = List[System.Double]()
+for _i in range(tecla.Edges.Count):              # so a borda da ponta (a de fora)
+    if tecla.Edges[_i].PointAtStart.X > x_stem1 + CAP_TOPO - 0.01:
+        _ie.Add(_i)
+        _ir.Add(CAP_R)
+_f = G.Brep.CreateFilletEdges(tecla, _ie, _ir, _ir, G.BlendType.Fillet, G.RailType.RollingBall, TOL)
+if not _f:
+    raise Exception("arredondar capinha falhou")
+tecla = _f[0]
 tecla = diff(tecla, [cyl_x(BTN_Y, BTN_Z, x_cap0 - 0.1, x_stem1, STEM_D / 2 + 0.05)], "tecla")
 
 # ================= REFERENCIA =================

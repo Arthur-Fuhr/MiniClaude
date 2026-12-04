@@ -73,8 +73,9 @@ if MODE == "print":
         for o in objs_on("Imprimir::" + nm):
             b = o.Geometry.DuplicateBrep()
             if nm == "Tecla":
-                # a tecla aponta pra +X; deita com o topo na mesa
-                b.Transform(G.Transform.Rotation(math.pi / 2, G.Vector3d(0, 1, 0), G.Point3d.Origin))
+                # a tecla aponta pra +X; fica em pe com a ponta arredondada pra cima
+                # (o furo do pino fica na mesa)
+                b.Transform(G.Transform.Rotation(-math.pi / 2, G.Vector3d(0, 1, 0), G.Point3d.Origin))
             b = flip_to_bed(b, flip)
             m = mesh_of(b)
             p = os.path.join(OUT_DIR, "miniclaude-" + nm.lower() + ".stl")
