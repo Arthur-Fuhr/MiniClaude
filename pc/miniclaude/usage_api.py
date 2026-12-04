@@ -10,7 +10,7 @@ import json
 import logging
 import os
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -23,6 +23,10 @@ class Limits:
     h5: int | None
     wk: int | None
     reset_5h_s: int | None
+    # extras pra tela Ritmo (fora da comparação, pra não mudar o que já existia)
+    h5_precise: float | None = field(default=None, compare=False)
+    reset_5h_at: float | None = field(default=None, compare=False)
+    wk_reset_at: float | None = field(default=None, compare=False)
 
 
 def read_oauth_token(claude_dir: Path) -> str | None:
@@ -114,13 +118,23 @@ def _util(block) -> int | None:
 
 def parse_usage(payload: dict, now: datetime) -> Limits:
     five = payload.get("five_hour")
-    reset = None
+    week = payload.get("seven_day")
+    reset_at = _epoch(five)
+    reset = max(0, int(reset_at - now.timestamp())) if reset_at is not None else None
+    precise = None
     try:
-        at = datetime.fromisoformat(five["resets_at"].replace("Z", "+00:00"))
-        reset = max(0, int((at - now).total_seconds()))
+        precise = float(five.get("utilization_precise", five["utilization"]))
     except (KeyError, TypeError, ValueError, AttributeError):
         pass
-    return Limits(h5=_util(five), wk=_util(payload.get("seven_day")), reset_5h_s=reset)
+    return Limits(h5=_util(five), wk=_util(week), reset_5h_s=reset, h5_precise=precise,
+                  reset_5h_at=reset_at, wk_reset_at=_epoch(week))
+
+
+def _epoch(block) -> float | None:
+    try:
+        return datetime.fromisoformat(block["resets_at"].replace("Z", "+00:00")).timestamp()
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
 
 
 def fetch_limits(token: str, timeout: float = 5.0) -> Limits | None:
