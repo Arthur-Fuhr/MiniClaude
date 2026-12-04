@@ -120,3 +120,63 @@ def test_device_ack_drops_oldest_pending_alert():
     d.link.sent.clear(); d.link.just = True
     d.tick(now=2)
     assert "alert" not in types(d.link)
+
+
+# ---- correções da revisão final ----
+class ExplodingTally(FakeTally):
+    def scan(self):
+        raise FileNotFoundError("pasta sumiu no meio do scan")
+
+
+def test_safe_tick_survives_exceptions():
+    d = Daemon(link=FakeLink(), tally=ExplodingTally(), token_getter=lambda: None,
+               fetch=lambda t: None, today=lambda: date(2026, 12, 4))
+    d.safe_tick(now=0)  # não pode levantar
+    d.safe_tick(now=10)
+
+
+class ActivityTally(FakeTally):
+    def __init__(self):
+        self.writes = {}
+
+    def last_write(self, session_id):
+        return self.writes.get(session_id)
+
+
+def test_waiting_alert_cleared_when_session_writes_again():
+    clock = [1000.0]
+    tally = ActivityTally()
+    d = Daemon(link=FakeLink(), tally=tally, token_getter=lambda: None, fetch=lambda t: None,
+               today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    sid = "abcdef1234567890"
+    tally.writes[sid] = 999.0
+    d.on_hook_event({"hook_event_name": "Notification", "notification_type": "permission_prompt",
+                     "session_id": sid, "cwd": "/a/p"})
+    d.tick(now=0)
+    # escrita logo depois do aviso (dentro da margem) não conta
+    tally.writes[sid] = 1001.0
+    clock[0] = 1004.0
+    d.link.sent.clear()
+    d.tick(now=5)
+    assert "clear" not in types(d.link)
+    # usuário aprovou: Claude voltou a escrever
+    tally.writes[sid] = 1010.0
+    clock[0] = 1011.0
+    d.tick(now=10)
+    assert {"t": "clear", "sid": "abcdef12"} in d.link.sent
+    d.link.sent.clear(); d.link.just = True
+    d.tick(now=11)
+    assert "alert" not in types(d.link)
+
+
+def test_done_alert_not_cleared_by_activity():
+    clock = [1000.0]
+    tally = ActivityTally()
+    d = Daemon(link=FakeLink(), tally=tally, token_getter=lambda: None, fetch=lambda t: None,
+               today=lambda: date(2026, 12, 4), wall=lambda: clock[0])
+    d.on_hook_event({"hook_event_name": "Stop", "session_id": "s1", "cwd": "/a/p"})
+    d.tick(now=0)
+    tally.writes["s1"] = 2000.0; clock[0] = 2001.0
+    d.link.sent.clear()
+    d.tick(now=5)
+    assert "clear" not in types(d.link)

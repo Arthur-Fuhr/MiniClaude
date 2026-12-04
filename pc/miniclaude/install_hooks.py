@@ -64,12 +64,17 @@ def uninstall(path: Path) -> None:
     _write(path, unmerge_hooks(_read(path)))
 
 
+def hook_command(python_exe: str) -> str:
+    # -P: não põe a pasta da sessão no import path (um repo com miniclaude/hook.py não roda código aqui)
+    return f'"{python_exe}" -P -m {MARKER}'
+
+
 def main() -> int:
     if "--uninstall" in sys.argv:
         uninstall(SETTINGS)
         print(f"Ganchos do MiniClaude removidos de {SETTINGS}")
     else:
-        install(SETTINGS, f'"{sys.executable}" -m {MARKER}')
+        install(SETTINGS, hook_command(sys.executable))
         print(f"Ganchos do MiniClaude instalados em {SETTINGS} (backup criado)")
     return 0
 

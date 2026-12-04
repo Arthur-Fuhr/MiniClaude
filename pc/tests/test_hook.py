@@ -74,3 +74,13 @@ def test_install_when_settings_missing(tmp_path):
     p = tmp_path / "settings.json"
     install(p, CMD)
     assert "Stop" in json.loads(p.read_text(encoding="utf-8"))["hooks"]
+
+
+def test_hook_fast_when_daemon_down():
+    best = min(run_hook(b'{"hook_event_name":"Stop"}')[1] for _ in range(3))
+    assert best < 0.35
+
+
+def test_installed_command_isolates_import_path():
+    from miniclaude.install_hooks import hook_command
+    assert hook_command("C:/py/python.exe") == '"C:/py/python.exe" -P -m miniclaude.hook'

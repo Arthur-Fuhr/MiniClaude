@@ -16,7 +16,9 @@ def main() -> None:
         body = sys.stdin.buffer.read()
         req = urllib.request.Request(f"http://127.0.0.1:{port}/event", data=body, method="POST",
                                      headers={"Content-Type": "application/json"})
-        urllib.request.urlopen(req, timeout=0.3).close()
+        # Sem proxy (o urllib consultaria o proxy do Windows, lento e pode desviar o localhost).
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener.open(req, timeout=0.15).close()
     except BaseException:
         pass
 

@@ -50,3 +50,12 @@ def test_missing_session_id_ignored():
 def test_posix_cwd():
     e = ev("Stop", cwd="/home/a/proj/")
     assert handle_hook_event(e)[0] == alert_msg("done", "proj", SID)
+
+
+def test_auth_success_notification_ignored():
+    assert handle_hook_event(ev("Notification", notification_type="auth_success")) == []
+
+
+def test_elicitation_dialog_alerts_waiting():
+    e = ev("Notification", notification_type="elicitation_dialog")
+    assert handle_hook_event(e)[0] == alert_msg("waiting", "MiniClaude", SID)

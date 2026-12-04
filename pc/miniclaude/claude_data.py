@@ -17,21 +17,32 @@ class TokenTally:
         self._offsets: dict[Path, int] = {}
         self._seen: set[tuple[str, str]] = set()
         self._per_day: dict[date, int] = defaultdict(int)
+        self._mtimes: dict[str, float] = {}
 
     def scan(self) -> None:
         if not self.projects_dir.is_dir():
             return
         cutoff = time.time() - MAX_AGE_S
-        for path in self.projects_dir.rglob("*.jsonl"):
-            try:
-                if path.stat().st_mtime < cutoff:
+        try:
+            for path in self.projects_dir.rglob("*.jsonl"):
+                try:
+                    mtime = path.stat().st_mtime
+                except OSError:
                     continue
-            except OSError:
-                continue
-            self._read_new(path)
+                if mtime < cutoff:
+                    continue
+                self._mtimes[path.stem] = mtime
+                self._read_new(path)
+        except OSError:
+            # pasta apagada no meio da varredura (limpeza do Claude Code): tenta de novo no próximo ciclo
+            return
 
     def tokens_on(self, day: date) -> int:
         return self._per_day.get(day, 0)
+
+    def last_write(self, session_id: str) -> float | None:
+        """mtime do transcript principal da sessão (<session_id>.jsonl), visto no último scan."""
+        return self._mtimes.get(session_id)
 
     def _read_new(self, path: Path) -> None:
         offset = self._offsets.get(path, 0)

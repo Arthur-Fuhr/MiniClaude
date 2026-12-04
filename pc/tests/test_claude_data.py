@@ -102,3 +102,23 @@ def test_old_files_are_skipped(tmp_path):
     t = TokenTally(tmp_path, tz=SP)
     t.scan()
     assert t.tokens_on(DAY) == 0
+
+
+def test_last_write_by_session(tmp_path):
+    p = make(tmp_path, line(), name="proj/abc-123.jsonl")
+    t = TokenTally(tmp_path, tz=SP)
+    t.scan()
+    assert t.last_write("abc-123") == p.stat().st_mtime
+    assert t.last_write("nope") is None
+
+
+def test_scan_survives_folder_vanishing(tmp_path, monkeypatch):
+    from pathlib import Path
+    make(tmp_path, line())
+
+    def boom(self, pattern):
+        yield from ()
+        raise FileNotFoundError("sumiu")
+    monkeypatch.setattr(Path, "rglob", boom)
+    t = TokenTally(tmp_path, tz=SP)
+    t.scan()  # não pode levantar

@@ -8,22 +8,26 @@ import time
 from datetime import date, datetime
 
 from .alerts import handle_hook_event
-from .protocol import SID_LEN, parse_device_line, time_msg, usage_msg
+from .protocol import SID_LEN, clear_msg, parse_device_line, time_msg, usage_msg
 
 log = logging.getLogger(__name__)
 
 HEARTBEAT_S = 5
 LIMITS_EVERY_S = 60
 MAX_ALERTS = 4
+# Escrita no transcript até X s depois do aviso ainda é do próprio pedido de permissão.
+WAITING_GRACE_S = 5
 
 
 class Daemon:
-    def __init__(self, link, tally, token_getter, fetch, today=date.today):
+    def __init__(self, link, tally, token_getter, fetch, today=date.today, wall=time.time):
         self.link = link
         self.tally = tally
         self.token_getter = token_getter
         self.fetch = fetch
         self.today = today
+        self.wall = wall
+        self._waiting: dict[str, float] = {}  # session_id completo -> quando pediu permissão
         self._events: list[dict] = []
         self._lock = threading.Lock()
         self._limits = None
@@ -36,6 +40,12 @@ class Daemon:
     def on_hook_event(self, event: dict) -> None:
         with self._lock:
             self._events.append(event)
+
+    def safe_tick(self, now: float) -> None:
+        try:
+            self.tick(now)
+        except Exception:
+            log.exception("erro no ciclo (continuando)")
 
     def tick(self, now: float) -> None:
         replay = self.link.take_just_connected()
@@ -52,9 +62,16 @@ class Daemon:
         with self._lock:
             events, self._events = self._events, []
         for ev in events:
-            for m in handle_hook_event(ev):
+            sid = ev.get("session_id")
+            msgs = handle_hook_event(ev)
+            for m in msgs:
                 self._track(m)
                 self.link.send(m)
+            if msgs and isinstance(sid, str):
+                if any(b'"kind":"waiting"' in m for m in msgs):
+                    self._waiting[sid] = self.wall()
+                else:
+                    self._waiting.pop(sid, None)
 
         if self._next_limits is None or now >= self._next_limits:
             self._next_limits = now + LIMITS_EVERY_S
@@ -64,6 +81,7 @@ class Daemon:
         if replay or self._next_beat is None or now >= self._next_beat:
             self._next_beat = now + HEARTBEAT_S
             self._send_status()
+            self._clear_answered_permissions()
             if replay:
                 if self._now_msg:
                     self.link.send(self._now_msg)
@@ -78,6 +96,19 @@ class Daemon:
                                  lim.reset_5h_s if lim else None))
         local = datetime.now().astimezone()
         self.link.send(time_msg(int(local.timestamp()), int(local.utcoffset().total_seconds())))
+
+    def _clear_answered_permissions(self) -> None:
+        """O usuário aprovou/negou no app: a sessão voltou a escrever no transcript."""
+        last_write = getattr(self.tally, "last_write", None)
+        if last_write is None:
+            return
+        for sid, asked_at in list(self._waiting.items()):
+            wrote = last_write(sid)
+            if wrote is not None and wrote > asked_at + WAITING_GRACE_S:
+                del self._waiting[sid]
+                m = clear_msg(sid)
+                self._track(m)
+                self.link.send(m)
 
     def _track(self, m: bytes) -> None:
         d = json.loads(m)
@@ -116,7 +147,7 @@ def main(argv=None) -> int:
     claude_dir = Path.home() / ".claude"
     token_getter = (lambda: read_oauth_token(claude_dir)) if cfg["account_connected"] else (lambda: None)
     if cfg["account_connected"] and not token_getter():
-        log.warning("login do Claude não encontrado: limite do plano vai aparecer como --%%")
+        log.warning("login do Claude não encontrado: limite do plano vai aparecer como --%")
 
     port_finder = (lambda: cfg["port"]) if cfg["port"] else find_port
     d = Daemon(SerialLink(port_finder=port_finder), TokenTally(claude_dir / "projects"),
@@ -129,7 +160,7 @@ def main(argv=None) -> int:
     log.info("MiniClaude rodando. Ctrl+C para sair.")
     try:
         while True:
-            d.tick(time.monotonic())
+            d.safe_tick(time.monotonic())
             time.sleep(0.2)
     except KeyboardInterrupt:
         return 0

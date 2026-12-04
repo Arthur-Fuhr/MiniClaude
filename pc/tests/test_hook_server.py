@@ -9,7 +9,8 @@ from miniclaude.hook_server import start_hook_server
 
 
 def post(port, body: bytes, path="/event"):
-    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=body, method="POST")
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=body, method="POST",
+                                 headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=2) as r:
         return r.status
 
@@ -48,3 +49,19 @@ def test_config_defaults_and_roundtrip(tmp_path):
     assert load_config(p) == {"port": "", "account_connected": False}
     save_config(p, {"port": "COM7", "account_connected": True})
     assert load_config(p) == {"port": "COM7", "account_connected": True}
+
+
+def test_second_server_on_same_port_fails(server):
+    port, _ = server
+    with pytest.raises(OSError):
+        start_hook_server(lambda e: None, port=port)
+
+
+def test_requires_json_content_type(server):
+    port, got = server
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/event", data=b"{}", method="POST",
+                                 headers={"Content-Type": "text/plain"})
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(req, timeout=2)
+    assert e.value.code == 415
+    assert got == []
