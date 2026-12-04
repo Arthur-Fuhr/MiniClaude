@@ -116,6 +116,11 @@ class Daemon:
                 self._alerts.pop(0)
             elif msg["t"] == "use_acct":
                 self._account_request(msg.get("id"))
+            elif self.plugins is not None:
+                try:
+                    self.plugins.on_device(msg)  # ex.: "dc" (mudo/surdo do app Discord)
+                except Exception:
+                    log.exception("erro no comando do aparelho pro plugin")
 
         with self._lock:
             events, self._events = self._events, []

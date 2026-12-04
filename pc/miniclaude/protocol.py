@@ -74,6 +74,11 @@ def cs2_msg(fields: dict, left_ms: int | None) -> bytes:
     return _encode(msg)
 
 
+def discord_msg(fields: dict) -> bytes:
+    """Call do Discord (ver plugins/discord.py): st, ch, mu, de, us, sp, n. Nunca token."""
+    return _encode({"t": "dc", **fields})
+
+
 def parse_device_line(line: bytes) -> dict | None:
     try:
         obj = json.loads(line.decode("utf-8").strip())

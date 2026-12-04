@@ -7,9 +7,10 @@ from pathlib import Path
 from . import paths
 
 DEFAULTS = {"port": "", "account_connected": False, "account_asked": False, "active_account": "1",
-            "plugins": [], "cs2_token": "", "cs2_dir": ""}
+            "plugins": [], "cs2_token": "", "cs2_dir": "",
+            "discord_client_id": "", "discord_client_secret": ""}
 
-_STR_KEYS = ("port", "cs2_token", "cs2_dir")
+_STR_KEYS = ("port", "cs2_token", "cs2_dir", "discord_client_id", "discord_client_secret")
 
 
 def load_config(path: Path | None = None) -> dict:
@@ -47,6 +48,6 @@ def save_config(path: Path | None, cfg: dict) -> None:
     lines.append(f'active_account = "{active if active.isdigit() else "1"}"')
     plugins = [p for p in cfg.get("plugins", []) if isinstance(p, str) and p.isalnum()]
     lines.append("plugins = [" + ", ".join(_q(p) for p in plugins) + "]")
-    for key in ("cs2_token", "cs2_dir"):
+    for key in ("cs2_token", "cs2_dir", "discord_client_id", "discord_client_secret"):
         lines.append(f"{key} = {_q(cfg.get(key, ''))}")
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")

@@ -63,6 +63,54 @@ def show(cfg: dict, on_change: Callable[[], None]) -> None:
             return
         act("cs2", lambda: plugins.install(cfg, "cs2", cfg_dir=d))
 
+    def discord_setup():
+        """Passo a passo pra criar o app pessoal no Discord e colar Client ID e Secret."""
+        import webbrowser
+        from .plugins.discord import PORTAL_URL, REDIRECT_URI
+
+        win = tk.Toplevel(root)
+        win.title("Configurar o Discord")
+        win.resizable(False, False)
+        win.transient(root)
+        f = tk.Frame(win, padx=20, pady=16)
+        f.pack(fill="both")
+        steps = ("1. Abra o Developer Portal do Discord (botão abaixo) e clique em "
+                 "“New Application”. Pode chamar de MiniClaude.\n"
+                 "2. No menu OAuth2, copie o Client ID. Clique em “Reset Secret” e copie o "
+                 "Client Secret.\n"
+                 f"3. Ainda em OAuth2, em Redirects, adicione {REDIRECT_URI} e salve.\n"
+                 "4. Cole os dois aqui e clique em Guardar. Depois, Instalar.\n\n"
+                 "O app é só seu (você é o dono, então não precisa de aprovação do Discord). "
+                 "O Secret fica só neste PC, nunca vai pro aparelho.")
+        tk.Label(f, text=steps, wraplength=420, justify="left", font=("Segoe UI", 9)
+                 ).pack(anchor="w")
+        tk.Button(f, text="Abrir o Developer Portal", command=lambda: webbrowser.open(PORTAL_URL)
+                  ).pack(anchor="w", pady=(8, 10))
+        tk.Label(f, text="Client ID", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        cid = tk.Entry(f, width=50)
+        cid.insert(0, cfg.get("discord_client_id", ""))
+        cid.pack(anchor="w")
+        tk.Label(f, text="Client Secret", font=("Segoe UI", 9, "bold")).pack(anchor="w",
+                                                                            pady=(6, 0))
+        sec = tk.Entry(f, width=50, show="•")
+        sec.insert(0, cfg.get("discord_client_secret", ""))
+        sec.pack(anchor="w")
+        err = tk.Label(f, text="", fg=RED, wraplength=420, justify="left", font=("Segoe UI", 9))
+        err.pack(anchor="w", pady=(6, 0))
+
+        def save():
+            try:
+                text = plugins.set_discord_credentials(cfg, cid.get(), sec.get())
+            except plugins.PluginError as e:
+                err.config(text=str(e))
+                return
+            win.destroy()
+            act("discord", lambda: text)
+
+        tk.Button(f, text="Guardar", width=11, default="active", command=save
+                  ).pack(anchor="e", pady=(8, 0))
+        win.grab_set()
+
     def open_cs2_dir():
         d = plugins.cs2_cfg_dir(cfg)
         if d is not None:
@@ -90,6 +138,9 @@ def show(cfg: dict, on_change: Callable[[], None]) -> None:
         buttons = tk.Frame(box)
         buttons.pack(anchor="e", pady=(8, 0))
         game_dir = plugins.cs2_cfg_dir(cfg) if p.id == "cs2" else None
+        if p.id == "discord":
+            tk.Button(buttons, text="Configurar…", command=discord_setup
+                      ).pack(side="left", padx=(0, 8))
         if p.id == "cs2" and game_dir is None:
             tk.Button(buttons, text="Escolher pasta do CS2…", command=choose_cs2_dir
                       ).pack(side="left", padx=(0, 8))
