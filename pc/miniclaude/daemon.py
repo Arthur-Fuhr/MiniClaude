@@ -36,6 +36,16 @@ class Daemon:
         self._now_msg: bytes | None = None
         self._alerts: list[tuple[str, bytes]] = []  # (sid, mensagem), igual à fila do firmware
 
+    def status(self) -> dict:
+        lim = self._limits
+        return {"connected": bool(getattr(self.link, "connected", False)),
+                "h5": lim.h5 if lim else None, "wk": lim.wk if lim else None,
+                "tok": self.tally.tokens_on(self.today())}
+
+    def set_token_getter(self, fn) -> None:
+        self.token_getter = fn
+        self._next_limits = None  # consulta de novo no próximo ciclo
+
     # chamado pela thread do servidor HTTP
     def on_hook_event(self, event: dict) -> None:
         with self._lock:
