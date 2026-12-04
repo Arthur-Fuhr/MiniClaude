@@ -4,3 +4,5 @@ __pycache__/
 .venv/
 pc/config.toml
 .superpowers/
+pc/miniclaude.log
+pc/miniclaude.out
