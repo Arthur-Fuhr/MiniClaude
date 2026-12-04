@@ -58,6 +58,15 @@ class Daemon:
         self.token_getter = fn
         self._next_limits = None  # consulta de novo no próximo ciclo
 
+    def switch_account(self, token_getter) -> None:
+        """Outra conta: esquece os limites e o ritmo da anterior e consulta já."""
+        self.token_getter = token_getter
+        self._limits = None
+        self._limits_at = None
+        self._fails = 0
+        self.pace = PaceTracker()
+        self._next_limits = None
+
     # chamado pela thread do servidor HTTP
     def on_hook_event(self, event: dict) -> None:
         with self._lock:
@@ -128,13 +137,16 @@ class Daemon:
     def _refresh_limits(self, now: float) -> None:
         """Consulta o limite do plano. O endpoint devolve 429 se consultado demais:
         a cada 5 min, e quando falha espera 10, 20, 30 min mantendo o último valor bom."""
-        token = self.token_getter()
+        getter = self.token_getter
+        token = getter()
         self._no_login = not token
         if not token:
             self._limits = None
             self._next_limits = now + LIMITS_EVERY_S
             return
         lim = self.fetch(token)
+        if getter is not self.token_getter:
+            return  # trocou de conta durante a consulta: esse número é da conta antiga
         if lim is None:
             self._fails += 1
             self._next_limits = now + min(LIMITS_EVERY_S * 2 ** self._fails, LIMITS_MAX_BACKOFF_S)
@@ -207,13 +219,18 @@ class Daemon:
             self._alerts = [a for a in self._alerts if a[0] != d["sid"][:SID_LEN]]
 
 
-def build_daemon(cfg: dict, claude_dir):
-    """Monta o Daemon real (USB, transcripts, login) a partir da configuração."""
+def build_daemon(cfg: dict, claude_dir, login_dir=None):
+    """Monta o Daemon real (USB, transcripts, login) a partir da configuração.
+
+    claude_dir: pasta do Claude Code do terminal (transcripts = tokens de hoje).
+    login_dir: pasta do login da conta escolhida (limites); por padrão a mesma.
+    """
     from .claude_data import TokenTally
     from .serial_link import SerialLink, find_port
     from .usage_api import TokenStore, fetch_limits
 
-    token_getter = TokenStore(claude_dir).get if cfg["account_connected"] else (lambda: None)
+    login_dir = claude_dir if login_dir is None else login_dir
+    token_getter = TokenStore(login_dir).get if cfg["account_connected"] else (lambda: None)
     if cfg["account_connected"] and not token_getter():
         log.warning("login do Claude não encontrado: limite do plano vai aparecer como --%")
     port_finder = (lambda: cfg["port"]) if cfg["port"] else find_port
@@ -246,8 +263,10 @@ def main(argv=None) -> int:
         cfg["account_connected"] = ans.strip().lower() in ("s", "sim", "y", "yes")
         save_config(None, cfg)
 
+    from .account import find_profile, profiles
     claude_dir = Path.home() / ".claude"
-    d = build_daemon(cfg, claude_dir)
+    prof = find_profile(profiles(), cfg["active_account"])
+    d = build_daemon(cfg, claude_dir, prof.claude_dir)
     try:
         start_hook_server(d.on_hook_event)
     except OSError:

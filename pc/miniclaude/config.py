@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import paths
 
-DEFAULTS = {"port": "", "account_connected": False, "account_asked": False}
+DEFAULTS = {"port": "", "account_connected": False, "account_asked": False, "active_account": "1"}
 
 
 def load_config(path: Path | None = None) -> dict:
@@ -19,6 +19,8 @@ def load_config(path: Path | None = None) -> dict:
         return cfg
     if isinstance(data.get("port"), str):
         cfg["port"] = data["port"]
+    if isinstance(data.get("active_account"), str) and data["active_account"].isdigit():
+        cfg["active_account"] = data["active_account"]
     for key in ("account_connected", "account_asked"):
         if isinstance(data.get(key), bool):
             cfg[key] = data[key]
@@ -31,4 +33,6 @@ def save_config(path: Path | None, cfg: dict) -> None:
     lines = [f'port = "{port}"']
     for key in ("account_connected", "account_asked"):
         lines.append(f"{key} = {'true' if cfg.get(key) else 'false'}")
+    active = str(cfg.get("active_account", "1"))
+    lines.append(f'active_account = "{active if active.isdigit() else "1"}"')
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")

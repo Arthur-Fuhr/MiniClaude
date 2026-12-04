@@ -19,9 +19,12 @@ def test_app_dir_defaults_to_appdata(tmp_path, monkeypatch):
 
 def test_config_roundtrip_with_account_asked(tmp_path):
     p = tmp_path / "config.toml"
-    assert load_config(p) == {"port": "", "account_connected": False, "account_asked": False}
-    save_config(p, {"port": "COM8", "account_connected": True, "account_asked": True})
-    assert load_config(p) == {"port": "COM8", "account_connected": True, "account_asked": True}
+    assert load_config(p) == {"port": "", "account_connected": False, "account_asked": False,
+                              "active_account": "1"}
+    save_config(p, {"port": "COM8", "account_connected": True, "account_asked": True,
+                    "active_account": "2"})
+    assert load_config(p) == {"port": "COM8", "account_connected": True, "account_asked": True,
+                              "active_account": "2"}
 
 
 def test_old_config_without_account_asked(tmp_path):
