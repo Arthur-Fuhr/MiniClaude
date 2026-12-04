@@ -24,6 +24,8 @@ Se o fatiador sugerir suporte, deixe desligado. No máximo, use "só tocando a m
 
 ## Configuração sugerida (bico de 0,4 mm)
 
+Preset pronto pro Creality Print (Ender-3 V3 KE): `preset/MiniClaude caixa 0.12.json`. Ele vai na pasta `%APPDATA%\Creality\Creality Print\7.0\user\<id>\process` e aparece como **MiniClaude caixa 0.12** depois de reabrir o programa.
+
 - **Altura de camada:** 0,12 mm, pra deixar as curvas e a frente inclinada lisas.
 - **Paredes:** 5 voltas. A parede tem 2 mm, então ela sai toda maciça, sem preenchimento.
 - **Ordem das paredes:** de dentro pra fora ("Inner/Outer" ou "Interna/Externa"). A volta de fora é impressa por último, encostada nas de dentro, e dá o melhor acabamento.
