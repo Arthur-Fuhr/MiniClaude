@@ -11,3 +11,5 @@ packaging/dist/
 packaging/Output/
 packaging/build.log
 packaging/miniclaude.ico
+
+*.3dmbak
