@@ -158,6 +158,9 @@ def main(argv=None) -> int:
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--log", help="grava o log neste arquivo (útil com pythonw, que não tem console)")
     args = ap.parse_args(argv)
+    if args.log:
+        from pathlib import Path as _P
+        _P(args.log).parent.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(message)s", datefmt="%H:%M:%S",
                         filename=args.log, encoding="utf-8")
