@@ -6,3 +6,8 @@ pc/config.toml
 .superpowers/
 pc/miniclaude.log
 pc/miniclaude.out
+packaging/build/
+packaging/dist/
+packaging/Output/
+packaging/build.log
+packaging/miniclaude.ico
