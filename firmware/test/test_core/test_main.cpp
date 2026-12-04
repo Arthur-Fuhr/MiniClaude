@@ -4,6 +4,7 @@
 #include "button.h"
 #include "device_state.h"
 #include "format.h"
+#include "settings.h"
 
 void setUp() {}
 void tearDown() {}
@@ -288,6 +289,91 @@ void test_idle_counts_sessions_working_or_waiting() {
     TEST_ASSERT_FALSE(idle.update(s, 400000));
 }
 
+// ---------- configurações ----------
+void test_settings_default_volume_on() {
+    Settings s;
+    TEST_ASSERT_TRUE(s.sound_on());
+    TEST_ASSERT_EQUAL_STRING("Volume", setting_label(SET_VOLUME));
+    TEST_ASSERT_EQUAL_STRING("volume", setting_key(SET_VOLUME));
+    TEST_ASSERT_EQUAL(2, setting_options(SET_VOLUME));
+    TEST_ASSERT_EQUAL_STRING("Ligado", setting_value_text(SET_VOLUME, 1));
+    TEST_ASSERT_EQUAL_STRING("Desligado", setting_value_text(SET_VOLUME, 0));
+}
+
+void test_settings_sanitize_bad_memory() {
+    TEST_ASSERT_EQUAL(0, setting_sanitize(SET_VOLUME, 0));
+    TEST_ASSERT_EQUAL(1, setting_sanitize(SET_VOLUME, 1));
+    TEST_ASSERT_EQUAL(1, setting_sanitize(SET_VOLUME, 7));   // estragado: padrão
+    TEST_ASSERT_EQUAL(1, setting_sanitize(SET_VOLUME, -1));  // não gravado: padrão
+}
+
+void test_menu_hold_opens_click_moves_and_wraps() {
+    SettingsMenu m;
+    Settings s;
+    TEST_ASSERT_FALSE(m.is_open());
+    m.open(0);
+    TEST_ASSERT_TRUE(m.mode() == SettingsMenu::Mode::List);
+    TEST_ASSERT_EQUAL(0, m.cursor());
+    for (uint8_t i = 1; i < SettingsMenu::ITEMS; i++) {
+        m.click(i);
+        TEST_ASSERT_EQUAL(i, m.cursor());
+    }
+    TEST_ASSERT_EQUAL(SettingsMenu::BACK, m.cursor());     // último = Voltar
+    m.click(10);
+    TEST_ASSERT_EQUAL(0, m.cursor());                      // volta pro topo
+    (void)s;
+}
+
+void test_menu_edit_volume_and_confirm_saves() {
+    SettingsMenu m;
+    Settings s;
+    m.open(0);
+    TEST_ASSERT_TRUE(m.hold(s, 1) == SettingsMenu::Action::None);  // entra em Volume
+    TEST_ASSERT_TRUE(m.mode() == SettingsMenu::Mode::Edit);
+    TEST_ASSERT_EQUAL(1, m.draft());
+    m.click(2);                                            // Ligado -> Desligado
+    TEST_ASSERT_EQUAL(0, m.draft());
+    TEST_ASSERT_TRUE(s.sound_on());                        // só vale depois de confirmar
+    m.click(3);                                            // -> Ligado
+    m.click(4);                                            // -> Desligado
+    TEST_ASSERT_TRUE(m.hold(s, 5) == SettingsMenu::Action::Saved);
+    TEST_ASSERT_FALSE(s.sound_on());
+    TEST_ASSERT_TRUE(m.mode() == SettingsMenu::Mode::List);
+    TEST_ASSERT_EQUAL(SET_VOLUME, m.cursor());             // cursor fica onde estava
+}
+
+void test_menu_back_item_exits() {
+    SettingsMenu m;
+    Settings s;
+    m.open(0);
+    while (m.cursor() != SettingsMenu::BACK) m.click(1);
+    TEST_ASSERT_TRUE(m.hold(s, 2) == SettingsMenu::Action::Exit);
+    TEST_ASSERT_FALSE(m.is_open());
+    m.open(3);                                             // reabre no topo
+    TEST_ASSERT_EQUAL(0, m.cursor());
+}
+
+void test_menu_closes_after_a_minute_without_saving() {
+    SettingsMenu m;
+    Settings s;
+    m.open(0);
+    m.hold(s, 1000);
+    m.click(2000);                                         // escolheu Desligado, não confirmou
+    TEST_ASSERT_FALSE(m.update(2000 + SettingsMenu::TIMEOUT_MS - 1));
+    TEST_ASSERT_TRUE(m.update(2000 + SettingsMenu::TIMEOUT_MS + 1));
+    TEST_ASSERT_FALSE(m.is_open());
+    TEST_ASSERT_TRUE(s.sound_on());
+    TEST_ASSERT_FALSE(m.update(999999));                   // fechado: nada a fazer
+}
+
+void test_list_first_visible_keeps_cursor_on_screen() {
+    TEST_ASSERT_EQUAL(0, list_first_visible(0, 2, 3));     // cabe tudo
+    TEST_ASSERT_EQUAL(0, list_first_visible(1, 2, 3));
+    TEST_ASSERT_EQUAL(0, list_first_visible(2, 5, 3));
+    TEST_ASSERT_EQUAL(1, list_first_visible(3, 5, 3));
+    TEST_ASSERT_EQUAL(2, list_first_visible(4, 5, 3));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -317,5 +403,12 @@ int main() {
     RUN_TEST(test_idle_sleeps_after_5_minutes_without_activity);
     RUN_TEST(test_idle_stays_awake_while_claude_works_or_alert);
     RUN_TEST(test_idle_counts_sessions_working_or_waiting);
+    RUN_TEST(test_settings_default_volume_on);
+    RUN_TEST(test_settings_sanitize_bad_memory);
+    RUN_TEST(test_menu_hold_opens_click_moves_and_wraps);
+    RUN_TEST(test_menu_edit_volume_and_confirm_saves);
+    RUN_TEST(test_menu_back_item_exits);
+    RUN_TEST(test_menu_closes_after_a_minute_without_saving);
+    RUN_TEST(test_list_first_visible_keeps_cursor_on_screen);
     return UNITY_END();
 }

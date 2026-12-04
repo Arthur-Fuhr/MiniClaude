@@ -1,5 +1,6 @@
 #include "ui.h"
 
+#include <math.h>
 #include <string.h>
 #include <time.h>
 
@@ -34,21 +35,24 @@ static void draw_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool mut
     char clk[8];
     clock_text(s, now_ms, clk, sizeof clk);
     g.drawStr(128 - g.getStrWidth(clk), 11, clk);
-    // título cortado pra caber antes da hora (nomes de sessão podem ser longos)
-    char t[32];
-    strncpy(t, title, sizeof t - 1);
-    t[sizeof t - 1] = '\0';
-    int avail = 128 - g.getStrWidth(clk) - 4;
-    size_t n = strlen(t);
-    while (n > 0 && g.getStrWidth(t) > avail) t[--n] = '\0';
-    g.drawStr(0, 11, t);
     int x = 128 - g.getStrWidth(clk) - 4;
     if (now_ms - s.last_msg_ms > PC_TIMEOUT_MS || s.last_msg_ms == 0) {
         x -= g.getStrWidth("PC?");
         g.drawStr(x, 11, "PC?");
         x -= 4;
     }
-    if (muted) draw_muted_icon(g, x - 14);
+    if (muted) {
+        x -= 14;
+        draw_muted_icon(g, x);
+        x -= 2;
+    }
+    // título cortado pra caber antes dos ícones e da hora (nomes de sessão podem ser longos)
+    char t[32];
+    strncpy(t, title, sizeof t - 1);
+    t[sizeof t - 1] = '\0';
+    size_t n = strlen(t);
+    while (n > 0 && g.getStrWidth(t) > x) t[--n] = '\0';
+    g.drawStr(0, 11, t);
 }
 
 // pct < 0 = desconhecido ("--%"). pct é float pra barra encher suavemente.
@@ -200,6 +204,71 @@ static void draw_ritmo(U8G2& g, const DeviceState& s, int dx, uint32_t now_ms) {
     g.drawStr(dx, 59, s.pace[2]);
 }
 
+// Engrenagem girando devagar (tela CONFIG): aro, furo e 8 dentes.
+static void draw_gear(U8G2& g, int cx, int cy, uint32_t now_ms) {
+    float a0 = (float)(now_ms % 8000) / 8000.0f * 2.0f * (float)M_PI;  // 1 volta a cada 8 s
+    g.drawDisc(cx, cy, 7);
+    for (int i = 0; i < 8; i++) {
+        float a = a0 + i * (float)M_PI / 4.0f;
+        g.drawDisc(cx + (int)lroundf(8.5f * cosf(a)), cy + (int)lroundf(8.5f * sinf(a)), 2);
+    }
+    g.setDrawColor(0);
+    g.drawDisc(cx, cy, 3);
+    g.setDrawColor(1);
+}
+
+// Tela CONFIG no ciclo (menu fechado): resumo das opções e como abrir.
+static void draw_config(U8G2& g, const Settings& cfg, int dx, uint32_t now_ms) {
+    g.setFont(u8g2_font_6x12_tf);
+    char line[32];
+    snprintf(line, sizeof line, "%s: %s", setting_label(SET_VOLUME),
+             setting_value_text(SET_VOLUME, cfg.v[SET_VOLUME]));
+    g.drawStr(dx, 29, line);
+    g.drawStr(dx, 47, "Segure o botao");
+    g.drawStr(dx, 60, "para abrir");
+    draw_gear(g, dx + 110, 48, now_ms);
+}
+
+// Menu aberto: 3 linhas por vez; o cursor (faixa invertida) desliza até a linha escolhida.
+// Na opção sendo mudada, o valor fica entre setinhas que piscam.
+static float shown_cursor_y = 18;
+
+static void draw_menu(U8G2& g, const Settings& cfg, const SettingsMenu& m, uint32_t now_ms) {
+    const uint8_t ROWS = 3;
+    uint8_t first = list_first_visible(m.cursor(), SettingsMenu::ITEMS, ROWS);
+    float target = 18 + (m.cursor() - first) * 15;
+    shown_cursor_y = approach(shown_cursor_y, target, 0.4f);
+    g.setFont(u8g2_font_6x12_tf);
+    g.drawBox(0, (int)shown_cursor_y, 128, 14);
+    bool editing = m.mode() == SettingsMenu::Mode::Edit;
+    for (uint8_t r = 0; r < ROWS && first + r < SettingsMenu::ITEMS; r++) {
+        uint8_t id = first + r;
+        int y = 29 + r * 15;
+        bool sel = id == m.cursor();
+        g.setDrawColor(2);  // XOR: texto escuro em cima da faixa, claro fora dela
+        g.drawStr(3, y, setting_label(id));
+        if (id < SET_COUNT) {
+            const char* val = setting_value_text(id, sel && editing ? m.draft() : cfg.v[id]);
+            int w = g.getStrWidth(val);
+            int x = 125 - w;
+            if (sel && editing) {
+                x -= 6;
+                if ((now_ms / 300) % 2 == 0) {  // setinhas piscando: "dá pra mudar"
+                    g.drawTriangle(x - 6, y - 4, x - 2, y - 7, x - 2, y - 1);
+                    g.drawTriangle(x + w + 6, y - 4, x + w + 2, y - 7, x + w + 2, y - 1);
+                }
+            }
+            g.drawStr(x, y, val);
+        }
+        g.setDrawColor(1);
+    }
+    // barrinha de rolagem quando tiver mais opções do que cabe
+    if (SettingsMenu::ITEMS > ROWS) {
+        int h = 46 * ROWS / SettingsMenu::ITEMS;
+        g.drawBox(127, 17 + 46 * first / SettingsMenu::ITEMS, 1, h);
+    }
+}
+
 // Tela inteira quando o PC não responde: bonequinho dormindo + como resolver.
 // Descanso: tela cheia com o bonequinho grande dormindo; só a hora pequena em cima.
 static void draw_asleep(U8G2& g, const DeviceState& s, uint32_t now_ms) {
@@ -243,10 +312,14 @@ void ui_boot(U8G2& g, uint32_t t_ms) {
 }
 
 void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t screen,
-             uint32_t slide_start_ms, bool asleep) {
+             uint32_t slide_start_ms, bool asleep, const Settings& cfg, const SettingsMenu& menu) {
     g.clearBuffer();
     g.setFontMode(1);
-    if (!pc_connected(s, now_ms)) {
+    muted = muted || !cfg.sound_on();  // alto-falante com X também quando o volume está desligado
+    if (menu.is_open()) {
+        draw_status(g, s, now_ms, muted, "CONFIGURACOES");
+        draw_menu(g, cfg, menu, now_ms);
+    } else if (!pc_connected(s, now_ms)) {
         draw_disconnected(g, now_ms);
     } else if (s.current()) {
         draw_alert(g, s, now_ms, muted, false);
@@ -267,6 +340,10 @@ void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t
             case SCREEN_RITMO:
                 draw_status(g, s, now_ms, muted, "RITMO");
                 draw_ritmo(g, s, dx, now_ms);
+                break;
+            case SCREEN_CONFIG:
+                draw_status(g, s, now_ms, muted, "CONFIG");
+                draw_config(g, cfg, dx, now_ms);
                 break;
             default:
                 draw_status(g, s, now_ms, muted, "USO");

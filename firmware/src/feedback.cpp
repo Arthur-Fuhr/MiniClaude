@@ -21,6 +21,9 @@ static void buzz(uint32_t freq) { ledcWriteTone(0, freq); }
 
 static uint32_t current_freq = UINT32_MAX;
 static uint32_t click_until = 0;
+static bool sound_on = true;
+
+void feedback_set_sound(bool on) { sound_on = on; }
 
 void feedback_click(uint32_t now_ms) { click_until = now_ms + 40; }
 
@@ -34,6 +37,7 @@ void feedback_begin() {
 }
 
 static void set_tone(uint32_t f) {
+    if (!sound_on) f = 0;  // Volume desligado nas Configurações
     if (f != current_freq) {
         buzz(f);
         current_freq = f;
