@@ -20,6 +20,8 @@ static bool muted = false;
 static uint32_t muted_at = 0;
 static uint32_t last_draw = 0;
 static uint8_t screen = SCREEN_USO;
+static uint32_t slide_start = 0;  // quando a tela mudou (animação de deslizar)
+static uint32_t boot_start = 0;   // animação de entrada roda até boot_start + BOOT_MS
 
 static void read_serial(uint32_t now) {
     while (Serial.available()) {
@@ -45,6 +47,7 @@ void setup() {
     oled.begin();
     oled.setContrast(160);
     Serial.println("{\"t\":\"hello\",\"fw\":\"" FW_VERSION "\"}");
+    boot_start = millis();
 }
 
 void loop() {
@@ -59,6 +62,7 @@ void loop() {
                 Serial.println("{\"t\":\"ack\"}");
             } else {
                 screen = (screen + 1) % SCREEN_COUNT;  // Uso → Sessões → Agora → Ritmo
+                slide_start = now;
             }
             break;
         case ButtonEvent::Long:
@@ -71,10 +75,14 @@ void loop() {
     }
     if (muted && now - muted_at > MUTE_MS) muted = false;
 
-    feedback_update(state, now, muted);
+    // Entrada animada sem travar: a serial e o botão continuam sendo lidos acima.
+    bool booting = now - boot_start < BOOT_MS;
+    if (booting) feedback_boot(now - boot_start);
+    else feedback_update(state, now, muted);
 
     if (now - last_draw >= 50) {
         last_draw = now;
-        ui_draw(oled, state, now, muted, (now / 500) % 2 == 1, screen);  // só o alerta de espera pisca
+        if (booting) ui_boot(oled, now - boot_start);
+        else ui_draw(oled, state, now, muted, screen, slide_start);
     }
 }

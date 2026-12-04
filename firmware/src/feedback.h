@@ -8,3 +8,5 @@ void feedback_begin();
 void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted);
 // Bip curto de clique (o único som do aparelho).
 void feedback_click(uint32_t now_ms);
+// Entrada: o LED passa vermelho → verde → azul e apaga no fim. t_ms = tempo desde que ligou.
+void feedback_boot(uint32_t t_ms);
