@@ -220,10 +220,9 @@ static void draw_gear(U8G2& g, int cx, int cy, uint32_t now_ms) {
 // Tela CONFIG no ciclo (menu fechado): resumo das opções e como abrir.
 static void draw_config(U8G2& g, int dx, uint32_t now_ms) {
     g.setFont(u8g2_font_6x12_tf);
-    g.drawStr(dx, 29, "Ajustes + joguinho");
-    g.drawStr(dx, 47, "Segure o botao");
-    g.drawStr(dx, 60, "para abrir");
-    draw_gear(g, dx + 110, 48, now_ms);
+    g.drawStr(dx, 38, "Segure o botao");
+    g.drawStr(dx, 52, "para abrir");
+    draw_gear(g, dx + 110, 40, now_ms);
 }
 
 // Menu aberto: 3 linhas por vez; o cursor (faixa invertida) desliza até a linha escolhida.
@@ -393,8 +392,7 @@ void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t
     if (game) {
         draw_game(g, *game, best, now_ms);
     } else if (menu.is_open()) {
-        draw_status(g, s, now_ms, muted,
-                    menu.page() == SettingsMenu::Page::Extras ? "EXTRAS" : "CONFIGURACOES");
+        draw_status(g, s, now_ms, muted, "CONFIGURACOES");
         draw_menu(g, cfg, menu, now_ms);
     } else if (!pc_connected(s, now_ms)) {
         draw_disconnected(g, now_ms);
@@ -419,7 +417,7 @@ void ui_draw(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t
                 draw_ritmo(g, s, dx, now_ms);
                 break;
             case SCREEN_CONFIG:
-                draw_status(g, s, now_ms, muted, "CONFIG");
+                draw_status(g, s, now_ms, muted, "CONFIGURACOES");
                 draw_config(g, dx, now_ms);
                 break;
             default:

@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-// Joguinho do pulo (Configurações → Extras): o bonequinho do MiniClaude corre sozinho
+// Joguinho do pulo (escondido: cliques rápidos no menu): o bonequinho do MiniClaude corre sozinho
 // e pula "bugs" (besourinhos de código) e blocos de erro "!". 1 clique = pula.
 // Coordenadas da tela: x cresce pra direita; alturas medidas do chão pra cima.
 class Game {

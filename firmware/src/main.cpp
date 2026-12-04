@@ -29,7 +29,7 @@ static Idle idle;                 // descanso: bonequinho grande dormindo
 static bool asleep = false;
 static Settings cfg;              // Configurações (salvas na memória que não apaga)
 static SettingsMenu menu;
-static Game game;                 // joguinho do pulo (Configurações → Extras)
+static Game game;                 // joguinho do pulo escondido (cliques rápidos no menu)
 static bool playing = false;
 static uint32_t game_last = 0;
 static uint32_t best = 0;         // recorde (salvo na NVS)
@@ -79,7 +79,7 @@ void loop() {
 
     ButtonEvent ev = button.update(now, digitalRead(PIN_BUTTON) == LOW);
     if (playing && ev != ButtonEvent::None) {
-        // Jogando: clique pula (ou recomeça), segurar volta pro menu Extras.
+        // Jogando: clique pula (ou recomeça), segurar volta pro menu de Configurações.
         idle.touch(now);
         if (ev == ButtonEvent::Short) {
             game.press();
