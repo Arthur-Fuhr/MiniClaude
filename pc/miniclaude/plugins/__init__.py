@@ -134,8 +134,14 @@ def heal(cfg: dict) -> bool:
     if not is_installed(cfg, "cs2"):
         return False
     d = cs2_cfg_dir(cfg)
-    if d is None or (d / cs2_paths.CFG_NAME).exists():
+    if d is None:
         return False
+    path = d / cs2_paths.CFG_NAME
+    try:
+        if path.read_text(encoding="utf-8") == cs2_paths.cfg_text(_cs2_token(cfg)):
+            return False  # já está lá, igual à versão atual
+    except OSError:
+        pass
     try:
         cs2_paths.write_cfg(d, _cs2_token(cfg))
         log.info("CS2: arquivo de integração recolocado em %s", d)
@@ -146,6 +152,24 @@ def heal(cfg: dict) -> bool:
 
 
 # ---------- rodando junto com o daemon ----------
+
+DEBUG_MAX_BYTES = 2_000_000
+
+
+def _debug_capture(p: dict) -> None:
+    """Guarda o que o CS2 mandou (com a hora) em cs2_debug.jsonl, pra conferir atraso e
+    campos. Sem o token. Passou de 2 MB: vira .old e começa outro."""
+    try:
+        import json
+        from .. import paths
+        path = paths.app_dir() / "cs2_debug.jsonl"
+        if path.exists() and path.stat().st_size > DEBUG_MAX_BYTES:
+            path.replace(path.with_suffix(".old"))
+        clean = {k: v for k, v in p.items() if k != "auth"}
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": round(time.time(), 3), "p": clean}, ensure_ascii=False) + "\n")
+    except Exception:
+        log.debug("falha guardando o debug do CS2", exc_info=True)
 
 class PluginHost:
     """Liga e desliga o que os plugins precisam enquanto o programa roda e junta as
@@ -173,9 +197,13 @@ class PluginHost:
         from .cs2 import Cs2State, start_gsi_server
         state = Cs2State()
         token = _cs2_token(self.cfg)
+
+        def on_payload(p):
+            state.update(p, self.clock())
+            _debug_capture(p)
+
         try:
-            self._cs2_server = start_gsi_server(lambda p: state.update(p, self.clock()), token,
-                                                port=self.gsi_port)
+            self._cs2_server = start_gsi_server(on_payload, token, port=self.gsi_port)
         except OSError:
             log.error("CS2: porta %d ocupada, o app CS2 não vai receber dados", self.gsi_port)
             return
@@ -187,6 +215,15 @@ class PluginHost:
             self._cs2_server.shutdown()
             self._cs2_server.server_close()
             self._cs2_server = None
+
+    def wait(self, timeout: float) -> None:
+        """Espera o jogo mandar algo novo (ou o timeout): a bomba vai pro aparelho na hora."""
+        st = self._cs2_state
+        if st is None:
+            time.sleep(timeout)
+            return
+        st.changed.wait(timeout)
+        st.changed.clear()
 
     def apps_message(self) -> bytes:
         return apps_msg(enabled_ids(self.cfg))

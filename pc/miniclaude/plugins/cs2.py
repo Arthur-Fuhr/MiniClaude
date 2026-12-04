@@ -23,6 +23,11 @@ STALE_S = 15  # sem nada do jogo por isso: o app mostra "abra o CS2"
 MAX_BODY = 256 * 1024
 
 _PHASES = {"freezetime": "f", "live": "l", "over": "o"}
+# Duração de cada fase por modo (padrão do CS2), pra quando o jogo não manda o contador
+# oficial (phase_countdowns): (compra, round). Fim de round: ~7 s até o próximo.
+_MODE_TIMES = {"competitive": (20, 115), "premier": (20, 115), "casual": (15, 135),
+               "scrimcomp2v2": (15, 90)}
+OVER_S = 7
 _BOMB = {"planted": "p", "defused": "d", "exploded": "e"}
 
 
@@ -42,10 +47,14 @@ class Cs2State:
         self._last_at: float | None = None
         self._planted_at: float | None = None
         self._sent_fields: dict | None = None
+        self._phase_end: float | None = None  # quando a fase atual acaba (None = não sei)
+        self._phase_exact = False             # veio do jogo (phase_countdowns) ou é estimativa
+        self.changed = threading.Event()      # avisa quem manda pro aparelho na hora
 
     def update(self, p: dict, now: float) -> None:
         with self._lock:
             self._update(p, now)
+        self.changed.set()
 
     def _update(self, p: dict, now: float) -> None:
         me = str((p.get("provider") or {}).get("steamid") or "")
@@ -54,6 +63,7 @@ class Cs2State:
         player = p.get("player") or {}
         f = dict(self._fields) or {"hp": 0, "ar": 0, "hm": False, "$": 0, "k": 0, "hs": 0,
                                    "fl": 0, "bn": 0, "tm": "-"}
+        old_ph, old_bomb = f.get("ph"), f.get("b", "-")
 
         if mp.get("phase") == "warmup":
             f["ph"] = "w"
@@ -80,12 +90,33 @@ class Cs2State:
             f.update(hp=0, fl=0, bn=0)
 
         bomb = _BOMB.get(rnd.get("bomb")) if rnd else None
+        pc = p.get("phase_countdowns") if isinstance(p.get("phase_countdowns"), dict) else {}
+        try:
+            ends_in = float(pc["phase_ends_in"])
+        except (KeyError, TypeError, ValueError):
+            ends_in = None
         if bomb == "p":
-            if f.get("b") != "p" or self._planted_at is None:
+            if ends_in is not None and pc.get("phase") == "bomb":
+                self._planted_at = now - (BOMB_MS / 1000 - ends_in)  # contador oficial da bomba
+            elif old_bomb != "p" or self._planted_at is None:
                 self._planted_at = now
+            if old_bomb != "p":
+                log.info("CS2: bomba plantada")
         else:
+            if old_bomb == "p" and self._planted_at is not None and bomb in ("e", "d"):
+                log.info("CS2: bomba %s %.1f s depois de plantada (a contagem é de 40 s)",
+                         "explodiu" if bomb == "e" else "desarmada", now - self._planted_at)
             self._planted_at = None
         f["b"] = bomb or "-"
+
+        # tempo da fase (compra / round / fim): o oficial se o jogo mandar, senão estimado
+        if ends_in is not None and pc.get("phase") in ("freezetime", "live", "over"):
+            self._phase_end, self._phase_exact = now + ends_in, True
+        elif f["ph"] != old_ph:
+            freeze, live = _MODE_TIMES.get(str(mp.get("mode")), (None, None))
+            dur = {"f": freeze, "l": live, "o": OVER_S}.get(f["ph"])
+            self._phase_end = now + dur if dur else None
+            self._phase_exact = False
 
         self._fields = f
         self._last_at = now
@@ -105,6 +136,10 @@ class Cs2State:
             left = None
             if f.get("b") == "p" and self._planted_at is not None:
                 left = max(0, BOMB_MS - int(round((now - self._planted_at) * 1000)))
+            elif self._phase_end is not None:
+                f["rt"] = max(0, int(round((self._phase_end - now) * 1000)))
+                if self._phase_exact:
+                    f["rx"] = True
             return cs2_msg(f, left)
 
 

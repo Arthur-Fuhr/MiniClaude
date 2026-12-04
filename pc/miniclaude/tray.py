@@ -51,6 +51,8 @@ def run_tray() -> int:
         return 1
     log.info("MiniClaude (bandeja) rodando")
 
+    from .daemon import LockedLink
+    daemon.link = LockedLink(daemon.link)  # a bomba do CS2 é mandada de outra thread
     host = plugins.PluginHost(cfg)
     if plugins.heal(cfg):
         save_config(None, cfg)
@@ -79,6 +81,11 @@ def run_tray() -> int:
 
     stop = threading.Event()
     asking = threading.Event()
+
+    def plugin_loop():  # bomba do CS2 vai pro aparelho assim que o jogo avisa
+        while not stop.is_set():
+            host.wait(0.25)
+            daemon.pump_plugins(time.monotonic())
 
     def daemon_loop():
         while not stop.is_set():
@@ -227,6 +234,7 @@ def run_tray() -> int:
             stop.wait(2)
 
     threading.Thread(target=daemon_loop, daemon=True).start()
+    threading.Thread(target=plugin_loop, daemon=True).start()
     threading.Thread(target=watcher, daemon=True).start()
     icon.run()
     stop.set()

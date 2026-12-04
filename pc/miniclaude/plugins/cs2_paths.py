@@ -106,6 +106,7 @@ def cfg_text(token: str, port: int = GSI_PORT) -> str:
     "player_id" "1"
     "player_state" "1"
     "player_match_stats" "1"
+    "phase_countdowns" "1"
   }}
 }}
 '''

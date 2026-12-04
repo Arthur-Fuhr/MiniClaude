@@ -143,3 +143,44 @@ def test_server_checks_token():
         assert len(got) == 1 and got[0]["map"]["name"] == "de_dust2"
     finally:
         srv.shutdown()
+
+
+def test_round_time_estimated_from_mode():
+    st = Cs2State()
+    p = payload(round={"phase": "freezetime"})
+    p["map"]["mode"] = "competitive"
+    st.update(p, 10.0)
+    d = msg(st, 12.0)
+    assert d["rt"] == 18000 and "rx" not in d
+    p = payload(round={"phase": "live"})
+    p["map"]["mode"] = "competitive"
+    st.update(p, 30.0)
+    assert msg(st, 31.0)["rt"] == 114000
+
+
+def test_round_time_unknown_mode_or_mid_phase():
+    st = Cs2State()
+    st.update(payload(round={"phase": "live"}), 1.0)  # modo desconhecido
+    assert "rt" not in msg(st, 1.0)
+
+
+def test_round_time_exact_from_phase_countdowns():
+    st = Cs2State()
+    st.update(payload(phase_countdowns={"phase": "live", "phase_ends_in": "83.4"}), 5.0)
+    d = msg(st, 6.0)
+    assert d["rt"] == 82400 and d["rx"] is True
+
+
+def test_bomb_exact_from_phase_countdowns():
+    st = Cs2State()
+    st.update(payload(round={"phase": "live", "bomb": "planted"},
+                      phase_countdowns={"phase": "bomb", "phase_ends_in": "38.5"}), 10.0)
+    d = msg(st, 10.0)
+    assert d["left"] == 38500 and "rt" not in d
+
+
+def test_update_sets_changed_event():
+    st = Cs2State()
+    assert not st.changed.is_set()
+    st.update(payload(), 1.0)
+    assert st.changed.is_set()

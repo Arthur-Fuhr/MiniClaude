@@ -137,3 +137,26 @@ def test_host_forwards_cs2_changes(game):
         assert host._cs2_state is None
     finally:
         host.stop()
+
+
+def test_heal_updates_old_cfg(game):
+    cfg = new_cfg()
+    plugins.install(cfg, "cs2")
+    (game / CFG_NAME).write_text("versao velha")
+    assert plugins.heal(cfg) is True
+    assert '"phase_countdowns" "1"' in (game / CFG_NAME).read_text()
+
+
+def test_daemon_pump_sends_cs2_right_away(game):
+    cfg = new_cfg()
+    plugins.install(cfg, "cs2")
+    host = PluginHost(cfg, clock=lambda: 5.0, gsi_port=0)
+    host.apply()
+    try:
+        d = _daemon(host)
+        host._cs2_state.update({"provider": {"steamid": "1"}, "round": {"phase": "live", "bomb": "planted"},
+                                "player": {"steamid": "1", "state": {"health": 50}}}, 5.0)
+        d.pump_plugins(5.0)
+        assert [m for m in d.link.sent if m["t"] == "cs2"][0]["b"] == "p"
+    finally:
+        host.stop()

@@ -27,6 +27,21 @@ RENEW_WINDOW_S = 120
 WAITING_GRACE_S = 5
 
 
+class LockedLink:
+    """O mesmo link, mas um envio por vez: o CS2 manda a bomba de outra thread, na hora."""
+
+    def __init__(self, link):
+        self._link = link
+        self._send_lock = threading.Lock()
+
+    def send(self, data: bytes) -> bool:
+        with self._send_lock:
+            return self._link.send(data)
+
+    def __getattr__(self, name):
+        return getattr(self._link, name)
+
+
 class Daemon:
     def __init__(self, link, tally, token_getter, fetch, today=date.today, wall=time.time):
         self.link = link
@@ -149,6 +164,17 @@ class Daemon:
                     self.link.send(self._now_msg)
                 for _, m in self._alerts:
                     self.link.send(m)
+
+    def pump_plugins(self, now: float) -> None:
+        """Thread própria (bandeja): manda o que mudou nos plugins sem esperar o ciclo
+        principal, que às vezes demora (consulta do limite, leitura dos transcripts)."""
+        if self.plugins is None:
+            return
+        try:
+            for m in self.plugins.messages(now, False):
+                self.link.send(m)
+        except Exception:
+            log.exception("erro nas mensagens dos plugins")
 
     def _send_plugins(self, now: float, beat: bool) -> None:
         if self.plugins is None:
