@@ -9,6 +9,7 @@
 #include "settings.h"
 #include "launcher.h"
 #include "cs2.h"
+#include "music.h"
 
 void setUp() {}
 void tearDown() {}
@@ -841,6 +842,111 @@ void test_cs2_round_clock() {
     TEST_ASSERT_EQUAL_STRING("0:00", buf);
 }
 
+// ---------- música ----------
+void test_multiclick_counts_after_window() {
+    MultiClick m;
+    TEST_ASSERT_EQUAL(0, m.click(1000));
+    TEST_ASSERT_TRUE(m.pending());
+    TEST_ASSERT_EQUAL(0, m.update(1000 + MultiClick::WINDOW_MS - 1));
+    TEST_ASSERT_EQUAL(1, m.update(1000 + MultiClick::WINDOW_MS));
+    TEST_ASSERT_FALSE(m.pending());
+    TEST_ASSERT_EQUAL(0, m.update(5000));  // já entregou
+}
+
+void test_multiclick_double_and_window_restarts() {
+    MultiClick m;
+    m.click(0);
+    TEST_ASSERT_EQUAL(0, m.update(300));
+    m.click(300);                            // 2º clique: a janela recomeça
+    TEST_ASSERT_EQUAL(0, m.update(600));
+    TEST_ASSERT_EQUAL(2, m.update(650));
+}
+
+void test_multiclick_triple_fires_right_away() {
+    MultiClick m;
+    m.click(0);
+    m.click(200);
+    TEST_ASSERT_EQUAL(3, m.click(400));      // não espera a janela
+    TEST_ASSERT_FALSE(m.pending());
+    TEST_ASSERT_EQUAL(0, m.update(2000));
+}
+
+void test_multiclick_reset_drops_pending() {
+    MultiClick m;
+    m.click(0);
+    m.reset();                               // segurou: sai sem mandar comando
+    TEST_ASSERT_EQUAL(0, m.update(1000));
+}
+
+void test_music_cmd_mapping() {
+    TEST_ASSERT_TRUE(music_cmd_for(1) == MusicCmd::Toggle);
+    TEST_ASSERT_TRUE(music_cmd_for(2) == MusicCmd::Next);
+    TEST_ASSERT_TRUE(music_cmd_for(3) == MusicCmd::Prev);
+    TEST_ASSERT_TRUE(music_cmd_for(0) == MusicCmd::None);
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"media\",\"a\":\"toggle\"}", music_cmd_line(MusicCmd::Toggle));
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"media\",\"a\":\"next\"}", music_cmd_line(MusicCmd::Next));
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"media\",\"a\":\"prev\"}", music_cmd_line(MusicCmd::Prev));
+    TEST_ASSERT_NULL(music_cmd_line(MusicCmd::None));
+}
+
+void test_music_message_and_position() {
+    DeviceState s;
+    TEST_ASSERT_FALSE(music_active(s.music, 0));
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"music\",\"ti\":\"Song\",\"ar\":\"Band\",\"p\":true,"
+                             "\"pos\":10,\"dur\":200}", 1000));
+    TEST_ASSERT_TRUE(music_active(s.music, 1000));
+    TEST_ASSERT_TRUE(s.music.has_track);
+    TEST_ASSERT_EQUAL_STRING("Song", s.music.title);
+    TEST_ASSERT_EQUAL_STRING("Band", s.music.artist);
+    TEST_ASSERT_EQUAL(15000, music_pos_ms(s.music, 6000));    // anda tocando
+    TEST_ASSERT_EQUAL(200000, music_pos_ms(s.music, 900000)); // para no fim
+    s.apply("{\"t\":\"music\",\"ti\":\"Song\",\"ar\":\"Band\",\"p\":false,\"pos\":30,\"dur\":200}", 7000);
+    TEST_ASSERT_EQUAL(30000, music_pos_ms(s.music, 9000));    // pausado: parado
+    s.apply("{\"t\":\"music\"}", 8000);
+    TEST_ASSERT_FALSE(s.music.has_track);
+    TEST_ASSERT_TRUE(music_active(s.music, 8000));
+    TEST_ASSERT_FALSE(music_active(s.music, 8000 + Music::STALE_MS + 1));
+}
+
+void test_music_track_change_time() {
+    Music m;
+    m.apply("A", "x", true, 0, 100, 1000);
+    TEST_ASSERT_EQUAL(1000, m.track_changed_ms);
+    m.apply("A", "x", true, 1, 100, 2000);    // mesma música
+    TEST_ASSERT_EQUAL(1000, m.track_changed_ms);
+    m.apply("B", "x", true, 0, 100, 3000);
+    TEST_ASSERT_EQUAL(3000, m.track_changed_ms);
+}
+
+void test_music_long_text_is_cut() {
+    Music m;
+    char big[100];
+    memset(big, 'a', sizeof big - 1);
+    big[sizeof big - 1] = '\0';
+    m.apply(big, big, false, 0, 0, 0);
+    TEST_ASSERT_EQUAL(sizeof m.title - 1, strlen(m.title));
+    TEST_ASSERT_EQUAL(sizeof m.artist - 1, strlen(m.artist));
+    TEST_ASSERT_EQUAL(0, music_pos_ms(m, 5000));               // sem duração
+}
+
+void test_music_time_text() {
+    char b[8];
+    music_time(0, b, sizeof b);
+    TEST_ASSERT_EQUAL_STRING("0:00", b);
+    music_time(83999, b, sizeof b);
+    TEST_ASSERT_EQUAL_STRING("1:23", b);
+    music_time(3725000, b, sizeof b);
+    TEST_ASSERT_EQUAL_STRING("62:05", b);
+}
+
+void test_apps_message_music_bit() {
+    DeviceState s;
+    s.apply("{\"t\":\"apps\",\"on\":[\"cs2\",\"music\"]}", 0);
+    TEST_ASSERT_EQUAL(APP_BIT_CS2 | APP_BIT_MUSIC, s.apps_on);
+    s.apply("{\"t\":\"apps\",\"on\":[\"music\"]}", 0);
+    TEST_ASSERT_EQUAL(APP_BIT_MUSIC, s.apps_on);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_format_tokens);
@@ -908,5 +1014,15 @@ int main() {
     RUN_TEST(test_visible_apps_skip_disabled);
     RUN_TEST(test_launcher_set_apps_keeps_or_closes);
     RUN_TEST(test_cs2_round_clock);
+    RUN_TEST(test_multiclick_counts_after_window);
+    RUN_TEST(test_multiclick_double_and_window_restarts);
+    RUN_TEST(test_multiclick_triple_fires_right_away);
+    RUN_TEST(test_multiclick_reset_drops_pending);
+    RUN_TEST(test_music_cmd_mapping);
+    RUN_TEST(test_music_message_and_position);
+    RUN_TEST(test_music_track_change_time);
+    RUN_TEST(test_music_long_text_is_cut);
+    RUN_TEST(test_music_time_text);
+    RUN_TEST(test_apps_message_music_bit);
     return UNITY_END();
 }

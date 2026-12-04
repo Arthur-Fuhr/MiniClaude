@@ -26,6 +26,7 @@ Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 ; Apps opcionais (plugins): já vêm no MiniClaude; marcados aqui são instalados agora.
 ; Depois dá pra instalar/remover pela bandeja: Apps…
 Name: "cs2"; Description: "App CS2 (Counter-Strike 2): cronômetro da bomba, vida e dinheiro. Coloca o arquivo da integração oficial da Valve dentro do jogo."; GroupDescription: "Apps opcionais:"; Flags: unchecked
+Name: "music"; Description: "App Música: mostra a música do Spotify e pausa / pula / volta pelo botão."; GroupDescription: "Apps opcionais:"
 
 [Files]
 Source: "dist\MiniClaude\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -36,6 +37,7 @@ Name: "{autoprograms}\MiniClaude"; Filename: "{app}\MiniClaude.exe"
 [Run]
 Filename: "{app}\MiniClaude.exe"; Parameters: "install"; StatusMsg: "Ligando os avisos do Claude Code..."; Flags: runhidden waituntilterminated
 Filename: "{app}\MiniClaude.exe"; Parameters: "plugin install cs2"; StatusMsg: "Instalando o app CS2 no jogo..."; Tasks: cs2; Flags: runhidden waituntilterminated
+Filename: "{app}\MiniClaude.exe"; Parameters: "plugin install music"; StatusMsg: "Ligando o app Música..."; Tasks: music; Flags: runhidden waituntilterminated
 Filename: "{app}\MiniClaude.exe"; Description: "Abrir o MiniClaude agora"; Flags: nowait postinstall
 
 [UninstallRun]

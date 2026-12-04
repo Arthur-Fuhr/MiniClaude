@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,7 +38,11 @@ CS2 = PluginInfo("cs2", "CS2 (Counter-Strike 2)",
                  "Cronômetro da bomba com bip e luz vermelha, vida, colete, dinheiro e kills do "
                  "round. Usa a integração oficial da Valve (Game State Integration), a mesma de "
                  "programas como o da Logitech: não lê a memória do jogo.", optional=True)
-PLUGINS = [CLAUDE, CS2]
+MUSIC = PluginInfo("music", "Música (Spotify)",
+                   "Mostra a música que está tocando no Spotify (ou no que estiver tocando no PC) "
+                   "e controla pelo botão: 1 clique pausa, 2 pulam, 3 voltam. Usa os controles de "
+                   "mídia do próprio Windows: sem login e sem senha do Spotify.", optional=True)
+PLUGINS = [CLAUDE, CS2, MUSIC]
 
 
 def find(pid: str) -> PluginInfo | None:
@@ -75,6 +80,10 @@ def status(cfg: dict, pid: str) -> tuple[bool, str]:
     """(instalado?, texto da situação pra janela Apps)."""
     if pid == "claude":
         return True, "Sempre ligado."
+    if pid == "music":
+        if is_installed(cfg, "music"):
+            return True, "Ligado ✓  Abra o Spotify e toque uma música."
+        return False, "Clique em Instalar pra ver a música no aparelho."
     if pid != "cs2":
         return False, ""
     d = cs2_cfg_dir(cfg)
@@ -175,12 +184,18 @@ class PluginHost:
     """Liga e desliga o que os plugins precisam enquanto o programa roda e junta as
     mensagens deles pro aparelho (o Daemon chama messages() a cada ciclo)."""
 
-    def __init__(self, cfg: dict, clock=time.monotonic, gsi_port: int = cs2_paths.GSI_PORT):
+    def __init__(self, cfg: dict, clock=time.monotonic, gsi_port: int = cs2_paths.GSI_PORT,
+                 music_backend=None, music_poll_s: float | None = None):
         self.cfg = cfg
         self.clock = clock
         self.gsi_port = gsi_port
         self._cs2_state = None
         self._cs2_server = None
+        # music_backend: cria quem lê o Windows (testes passam um falso)
+        self._music_backend = music_backend
+        self._music_poll_s = music_poll_s
+        self._music = None  # MusicWatcher rodando
+        self._changed = threading.Event()  # algum plugin tem novidade pro aparelho
 
     def apply(self) -> None:
         """Acompanha o que está instalado agora (chamar depois de instalar/remover)."""
@@ -192,10 +207,35 @@ class PluginHost:
             self._cs2_server.server_close()
             self._cs2_server = None
             self._cs2_state = None
+        want_music = is_installed(self.cfg, "music")
+        if want_music and self._music is None:
+            self._start_music()
+        elif not want_music and self._music is not None:
+            self._music.stop()
+            self._music = None
+
+    def _start_music(self) -> None:
+        from .music import POLL_S, MusicState, MusicWatcher, WindowsMedia
+        try:
+            backend = (self._music_backend or WindowsMedia)()
+        except Exception:
+            log.exception("Música: não consegui usar os controles de mídia do Windows")
+            return
+        w = MusicWatcher(backend, MusicState(self._changed), clock=self.clock,
+                         poll_s=self._music_poll_s or POLL_S)
+        w.start()
+        self._music = w
+        log.info("Música: lendo o que toca no PC")
+
+    def on_device(self, msg: dict) -> None:
+        """Mensagem do aparelho pros plugins: {"t":"media","a":"toggle"|"next"|"prev"}."""
+        if msg.get("t") == "media" and self._music is not None:
+            self._music.command(msg.get("a"))
 
     def _start_cs2(self) -> None:
         from .cs2 import Cs2State, start_gsi_server
         state = Cs2State()
+        state.changed = self._changed
         token = _cs2_token(self.cfg)
 
         def on_payload(p):
@@ -215,15 +255,14 @@ class PluginHost:
             self._cs2_server.shutdown()
             self._cs2_server.server_close()
             self._cs2_server = None
+        if self._music is not None:
+            self._music.stop()
+            self._music = None
 
     def wait(self, timeout: float) -> None:
-        """Espera o jogo mandar algo novo (ou o timeout): a bomba vai pro aparelho na hora."""
-        st = self._cs2_state
-        if st is None:
-            time.sleep(timeout)
-            return
-        st.changed.wait(timeout)
-        st.changed.clear()
+        """Espera um plugin ter novidade (ou o timeout): a bomba e a música vão na hora."""
+        self._changed.wait(timeout)
+        self._changed.clear()
 
     def apps_message(self) -> bytes:
         return apps_msg(enabled_ids(self.cfg))
@@ -236,6 +275,12 @@ class PluginHost:
             changed = st.take_changed()
             if changed or heartbeat:
                 m = st.message(now)
+                if m is not None:
+                    out.append(m)
+        w = self._music
+        if w is not None:
+            if w.state.take_changed() or heartbeat:
+                m = w.state.message(now)
                 if m is not None:
                     out.append(m)
         return out

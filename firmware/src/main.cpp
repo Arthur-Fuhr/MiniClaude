@@ -127,6 +127,7 @@ void loop() {
     if (launcher.is_open() && cur.update && cur.update(ctx, now) == AppResult::Exit) launcher.close(now);
     busy = launcher.is_open() && cur.busy && cur.busy();
     if (busy) idle.touch(now);  // mexendo nas configurações ou jogando: não dorme
+    if (launcher.is_open() && cur.awake && cur.awake(ctx, now)) idle.touch(now);  // ex.: música tocando
     asleep = !booting && !busy && idle.update(state, now, cfg.sleep_after_ms());
 
     // Limite renovou: bip (só mensagens novas do PC; nada é repetido ao reconectar)

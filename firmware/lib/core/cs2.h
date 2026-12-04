@@ -50,6 +50,7 @@ uint32_t cs2_beep_period_ms(uint32_t left_ms);
 
 // Apps opcionais (mensagem "apps"): bit de cada um em DeviceState::apps_on.
 static constexpr uint8_t APP_BIT_CS2 = 1;
+static constexpr uint8_t APP_BIT_MUSIC = 2;
 
 // Quais apps aparecem no menu. bits[i] = bit do app i (0 = sempre aparece).
 // Escreve os índices visíveis em out (na ordem) e devolve quantos.

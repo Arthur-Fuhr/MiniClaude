@@ -6,7 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "miniclaude"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["pyserial>=3.5", "tzdata", "pystray>=0.19", "Pillow>=10"]
+dependencies = ["pyserial>=3.5", "tzdata", "pystray>=0.19", "Pillow>=10",
+                # app Música: controles de mídia do Windows
+                "winrt-runtime>=2.3; sys_platform == 'win32'",
+                "winrt-Windows.Media.Control>=2.3; sys_platform == 'win32'",
+                "winrt-Windows.Foundation>=2.3; sys_platform == 'win32'",
+                "winrt-Windows.Foundation.Collections>=2.3; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

@@ -45,7 +45,7 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
 
 - Um app por vez, com ícone e nome. As bolinhas na faixa de cima mostram em qual app você está.
 - **Clique**: passa pro próximo app. **Segurar**: abre o app.
-- Apps: **Claude**, os apps opcionais instalados no PC (ex.: **CS2**) e **Configuracoes**.
+- Apps: **Claude**, os apps opcionais instalados no PC (ex.: **CS2**, **Musica**) e **Configuracoes**.
 
 ### App CS2 (opcional)
 
@@ -54,12 +54,23 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
 - **Clique** cala o bip da bomba neste round; **segurar** volta pro menu.
 - Sem dados do jogo: "ABRA O CS2".
 
+### App Musica (opcional)
+
+- Mostra o que está tocando no PC: o **Spotify** primeiro; sem ele, o que estiver tocando (navegador, VLC...). Nome da música na faixa de cima (anda pro lado se não cabe), artista, barra de progresso e tocando/pausado.
+- **1 clique** toca/pausa, **2 cliques** pulam pra próxima, **3 cliques** voltam pra anterior. Aparece um sinalzinho do comando na hora, e a tela se acerta quando o PC confirma.
+- **Segurar** volta pro menu. Com música tocando a tela não dorme.
+- Sem música: "ABRA O SPOTIFY".
+
 ### App Claude
 
 - Telas USO → SESSOES → AGORA → RITMO. **Clique** troca de tela; **segurar** volta pro menu.
 - Sem o programa do PC respondendo, mostra "SEM CONEXAO" e como resolver.
 
-### Alertas por cima de qualquer app
+#### Música (Spotify)
+
+Usa os **controles de mídia do próprio Windows** (os mesmos das teclas de mídia do teclado): não precisa de login, senha nem chave do Spotify. Só lê título, artista, posição e tocando/pausado, e manda tocar/pausar, próxima e anterior.
+
+## Alertas por cima de qualquer app
 
 - **Clique**: confirma o alerta (tira da frente).
 - **Segurar**: silencia o aparelho por 1 hora (segurar de novo num alerta volta o som).

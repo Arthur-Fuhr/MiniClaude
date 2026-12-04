@@ -82,6 +82,7 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
         apps_on = 0;
         for (const char* id : doc["on"].as<JsonArray>()) {
             if (id && !strcmp(id, "cs2")) apps_on |= APP_BIT_CS2;
+            if (id && !strcmp(id, "music")) apps_on |= APP_BIT_MUSIC;
         }
     } else if (!strcmp(t, "cs2")) {
         auto ch = [&](const char* key, char def) {
@@ -98,6 +99,9 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
                   doc["$"] | (int32_t)0, u8("k", 10), u8("hs", 10), u8("fl", 255), u8("bn", 255),
                   u8("ct", 99), u8("tt", 99), ch("tm", '-'), ch("b", '-'), left, now_ms, rt,
                   doc["rx"] | false);
+    } else if (!strcmp(t, "music")) {
+        const char* ti = doc["ti"].is<const char*>() ? doc["ti"].as<const char*>() : nullptr;
+        music.apply(ti, doc["ar"] | "", doc["p"] | false, doc["pos"] | 0, doc["dur"] | 0, now_ms);
     } else if (!strcmp(t, "time")) {
         epoch_at_ms = doc["epoch"] | (int64_t)0;
         epoch_set_ms = now_ms;

@@ -74,6 +74,16 @@ def cs2_msg(fields: dict, left_ms: int | None) -> bytes:
     return _encode(msg)
 
 
+def music_msg(title: str | None, artist: str = "", playing: bool = False, pos_s: int = 0,
+              dur_s: int = 0) -> bytes:
+    """O que está tocando no PC (plugins/music.py). title None = nada tocando.
+    pos/dur em segundos (dur 0 = o player não diz)."""
+    if title is None:
+        return _encode({"t": "music"})
+    return _encode({"t": "music", "ti": title, "ar": artist, "p": bool(playing), "pos": int(pos_s),
+                    "dur": int(dur_s)})
+
+
 def parse_device_line(line: bytes) -> dict | None:
     try:
         obj = json.loads(line.decode("utf-8").strip())
