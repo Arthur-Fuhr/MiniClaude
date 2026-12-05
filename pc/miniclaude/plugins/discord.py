@@ -376,8 +376,16 @@ class DiscordClient:
         self.state.set_status("auth")
         self.changed.set()
         log.info("Discord: pedindo autorização (o Discord mostra uma janelinha)")
-        data = self._call("AUTHORIZE", {"client_id": cid, "scopes": SCOPES},
-                          timeout=AUTHORIZE_TIMEOUT_S)
+        try:
+            data = self._call("AUTHORIZE", {"client_id": cid, "scopes": SCOPES},
+                              timeout=AUTHORIZE_TIMEOUT_S)
+        except RpcError as e:
+            if "redirect_uri" in str(e):
+                # o app do Developer Portal está sem Redirect: o Discord recusa mesmo com "Autorizar"
+                raise AuthError(f"o seu app no Discord Developer Portal está sem Redirect. Em "
+                                f"OAuth2 > Redirects, adicione {REDIRECT_URI}, clique em Save "
+                                f"Changes e reabra o MiniClaude ({e})") from e
+            raise
         return self._exchange(cid, secret, grant_type="authorization_code",
                               code=(data or {}).get("code", ""), redirect_uri=REDIRECT_URI)
 

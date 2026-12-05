@@ -231,6 +231,25 @@ def test_client_first_time_asks_authorization_and_saves_token():
     assert msg(state) == {"t": "dc", "st": "ok", "mu": False, "de": False}
 
 
+def test_client_missing_redirect_explains_the_portal_fix():
+    class NoRedirect(FakeDiscord):
+        def send(self, op, obj):
+            if op == 1 and obj["cmd"] == "AUTHORIZE":
+                self.sent.append(obj)
+                self.inbox.append((1, {"cmd": "AUTHORIZE", "nonce": obj["nonce"], "evt": "ERROR",
+                                       "data": {"code": 5000, "message": 'OAuth2 Error: invalid_request: '
+                                                'Missing "redirect_uri" in request.'}}))
+                return
+            super().send(op, obj)
+
+    c, state, calls = make_client(NoRedirect())
+    with pytest.raises(dc.AuthError) as e:
+        c.setup()
+    assert "Redirects" in str(e.value) and dc.REDIRECT_URI in str(e.value)
+    assert calls == []  # nem tenta trocar o código
+    assert msg(state)["st"] == "err"
+
+
 def test_client_expired_token_is_refreshed():
     fake = FakeDiscord()
     tokens = MemTokens({"access_token": "old", "refresh_token": "r", "expires_at": 10})
