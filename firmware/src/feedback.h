@@ -13,7 +13,7 @@ void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool con
 // Volume das Configurações: false = buzzer sempre calado (clique, entrada, alertas).
 void feedback_set_sound(bool on);
 // Luz das Configurações: false = LED sempre apagado.
-void feedback_set_led(bool on);
+void feedback_set_led(uint8_t level);  // força do LED: 0 = apagado .. 255 = máximo
 // Bipe de freq Hz por ms (fim de jogo etc.). Respeita o volume.
 void feedback_beep(uint32_t now_ms, uint32_t freq, uint32_t ms);
 // Limite (5h ou semanal) renovou: três notinhas subindo. Respeita o volume.

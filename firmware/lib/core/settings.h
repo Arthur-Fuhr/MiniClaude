@@ -14,7 +14,7 @@
 enum SettingId : uint8_t {
     SET_VOLUME = 0,  // Desligado / Ligado
     SET_BRILHO,      // Baixo / Medio / Alto
-    SET_LUZ,         // LED: Desligada / Ligada
+    SET_LUZ,         // LED: Desligada / Fraca / Media / Forte
     SET_COUNT
 };
 
@@ -23,6 +23,7 @@ struct Settings {
     Settings();            // valores padrão
     bool sound_on() const { return v[SET_VOLUME] != 0; }
     bool led_on() const { return v[SET_LUZ] != 0; }
+    uint8_t led_level() const;         // força do LED (0 = apagado .. 255 = máximo)
     uint8_t contrast() const;          // contraste do OLED (0..255)
 };
 

@@ -24,11 +24,11 @@ static uint32_t current_freq = UINT32_MAX;
 static uint32_t click_until = 0;
 static uint32_t beep_freq = 1800;
 static bool sound_on = true;
-static bool led_on = true;
+static uint8_t led_level = 255;  // Luz das Configurações (0 = apagado)
 static bool mic_off = false;
 
 void feedback_set_sound(bool on) { sound_on = on; }
-void feedback_set_led(bool on) { led_on = on; }
+void feedback_set_led(uint8_t level) { led_level = level; }
 void feedback_set_mic_off(bool off) { mic_off = off; }
 
 void feedback_click(uint32_t now_ms) { feedback_beep(now_ms, 1800, 40); }
@@ -56,7 +56,10 @@ static void set_tone(uint32_t f) {
 }
 
 static void set_led(uint8_t r, uint8_t g, uint8_t b) {
-    if (!led_on) r = g = b = 0;  // Luz desligada nas Configurações
+    // Luz das Configurações: escala todas as cores (Desligada = 0)
+    r = (uint8_t)((uint16_t)r * led_level / 255);
+    g = (uint8_t)((uint16_t)g * led_level / 255);
+    b = (uint8_t)((uint16_t)b * led_level / 255);
 #if LED_COMMON_ANODE
     r = 255 - r; g = 255 - g; b = 255 - b;
 #endif

@@ -34,7 +34,7 @@ static AppLauncher launcher(1);  // menu de apps (tela inicial); a lista vem de 
 // Aplica as configurações no hardware (som, luz, brilho).
 static void apply_settings() {
     feedback_set_sound(cfg.sound_on());
-    feedback_set_led(cfg.led_on());
+    feedback_set_led(cfg.led_level());
     oled.setContrast(cfg.contrast());
 }
 

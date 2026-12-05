@@ -13,10 +13,11 @@ struct SettingDef {
 const SettingDef DEFS[SET_COUNT] = {
     {"Volume", "volume", 2, {"Desligado", "Ligado"}, 1},
     {"Brilho", "brilho", 3, {"Baixo", "Medio", "Alto"}, 1},
-    {"Luz", "luz", 2, {"Desligada", "Ligada"}, 1},
+    {"Luz", "luz", 4, {"Desligada", "Fraca", "Media", "Forte"}, 1},  // 1 era "Ligada"
 };
 
 const uint8_t CONTRAST[] = {20, 160, 255};
+const uint8_t LED_LEVEL[] = {0, 40, 110, 255};  // Desligada / Fraca / Media / Forte
 }  // namespace
 
 Settings::Settings() {
@@ -24,6 +25,7 @@ Settings::Settings() {
 }
 
 uint8_t Settings::contrast() const { return CONTRAST[v[SET_BRILHO]]; }
+uint8_t Settings::led_level() const { return LED_LEVEL[v[SET_LUZ]]; }
 
 const char* setting_label(uint8_t id) { return id < SET_COUNT ? DEFS[id].label : ""; }
 const char* setting_key(uint8_t id) { return id < SET_COUNT ? DEFS[id].key : ""; }

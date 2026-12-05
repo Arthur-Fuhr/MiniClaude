@@ -397,6 +397,19 @@ void test_settings_values_map_to_numbers() {
     TEST_ASSERT_EQUAL(255, s.contrast());
     s.v[SET_LUZ] = 0;
     TEST_ASSERT_FALSE(s.led_on());
+    TEST_ASSERT_EQUAL(0, s.led_level());
+    // Luz: Desligada / Fraca / Media / Forte, cada vez mais forte; Forte = o máximo
+    TEST_ASSERT_EQUAL(4, setting_options(SET_LUZ));
+    TEST_ASSERT_EQUAL_STRING("Fraca", setting_value_text(SET_LUZ, 1));
+    uint8_t prev = 0;
+    for (uint8_t i = 1; i < 4; i++) {
+        s.v[SET_LUZ] = i;
+        TEST_ASSERT_TRUE(s.led_on());
+        TEST_ASSERT_TRUE(s.led_level() > prev);
+        prev = s.led_level();
+    }
+    TEST_ASSERT_EQUAL(255, prev);
+    TEST_ASSERT_EQUAL(1, Settings().v[SET_LUZ]);  // padrão (e quem tinha "Ligada" salvo) = Fraca
     // chaves de gravação: diferentes e curtas (NVS aceita até 15 letras)
     for (uint8_t i = 0; i < SET_COUNT; i++) {
         TEST_ASSERT_TRUE(strlen(setting_key(i)) > 0 && strlen(setting_key(i)) <= 15);
