@@ -222,8 +222,11 @@ def test_client_first_time_asks_authorization_and_saves_token():
     auth = next(x for x in fake.sent if x["cmd"] == "AUTHORIZE")
     assert auth["args"]["client_id"] == "123"
     assert set(auth["args"]["scopes"]) == {"rpc", "rpc.voice.read", "rpc.voice.write"}
+    assert auth["args"]["response_type"] == "code"
+    assert "redirect_uri" not in auth["args"]  # pelo IPC o Discord recusa o redirect_uri aqui
     url, form = calls[0]
     assert url == dc.TOKEN_URL
+    assert form["redirect_uri"] == dc.REDIRECT_URI
     assert form["grant_type"] == "authorization_code" and form["code"] == "abc"
     assert form["client_secret"] == "s3cret"
     assert tokens.tok["access_token"] == "good"

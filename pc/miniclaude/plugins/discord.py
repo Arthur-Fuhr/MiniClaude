@@ -377,7 +377,10 @@ class DiscordClient:
         self.changed.set()
         log.info("Discord: pedindo autorização (o Discord mostra uma janelinha)")
         try:
-            data = self._call("AUTHORIZE", {"client_id": cid, "scopes": SCOPES},
+            # pelo IPC o redirect_uri vai só na troca do código; no AUTHORIZE o Discord usa o
+            # primeiro Redirect cadastrado no app (com response_type, senão ele reclama)
+            data = self._call("AUTHORIZE", {"client_id": cid, "scopes": SCOPES,
+                                            "response_type": "code"},
                               timeout=AUTHORIZE_TIMEOUT_S)
         except RpcError as e:
             if "redirect_uri" in str(e):
