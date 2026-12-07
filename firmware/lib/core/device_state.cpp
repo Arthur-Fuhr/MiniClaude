@@ -136,6 +136,28 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
             perm.secs = (uint32_t)(s < 1 ? 1 : s > 120 ? 120 : s);
             perm.start_ms = now_ms;
         }
+    } else if (!strcmp(t, "ask")) {
+        uint16_t id = (uint16_t)(doc["id"] | 0);
+        if (doc["end"] | 0) {
+            if (ask.id == id) ask.active = false;
+        } else {
+            ask = Ask();
+            ask.active = true;
+            ask.id = id;
+            ask.i = (uint8_t)(doc["i"] | 1);
+            ask.n = (uint8_t)(doc["n"] | 1);
+            copy_str(ask.q, sizeof ask.q, doc["q"] | "");
+            copy_str(ask.h, sizeof ask.h, doc["h"] | "");
+            ask.multi = (doc["m"] | 0) != 0;
+            for (const char* o : doc["o"].as<JsonArray>()) {
+                if (ask.nopt == Ask::MAX_OPTS) break;
+                copy_str(ask.opts[ask.nopt++], sizeof ask.opts[0], o ? o : "?");
+            }
+            int s = doc["s"] | 90;
+            ask.secs = (uint32_t)(s < 1 ? 1 : s > 300 ? 300 : s);
+            ask.start_ms = now_ms;
+            if (ask.nopt == 0) ask.active = false;
+        }
     } else if (!strcmp(t, "mon")) {
         auto num = [&](const char* key) -> int32_t {
             return doc[key].is<int32_t>() ? doc[key].as<int32_t>() : -1;

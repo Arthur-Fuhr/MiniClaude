@@ -1182,8 +1182,28 @@ void test_perm_message_show_and_end() {
     TEST_ASSERT_FALSE(s.perm_active(2200));
 }
 
+void test_ask_message_items() {
+    DeviceState s;
+    s.apply("{\"t\":\"ask\",\"id\":3,\"i\":1,\"n\":2,\"q\":\"Qual banco?\",\"h\":\"Banco\","
+            "\"m\":0,\"o\":[\"Postgres\",\"SQLite\"],\"s\":90}", 0);
+    TEST_ASSERT_TRUE(s.ask_active(0));
+    TEST_ASSERT_EQUAL(2, s.ask.nopt);
+    TEST_ASSERT_EQUAL(3, s.ask.items());          // 2 opções + "no PC"
+    s.ask.cursor = 2;
+    TEST_ASSERT_TRUE(s.ask.on_pc());
+    s.apply("{\"t\":\"ask\",\"id\":4,\"q\":\"Extras?\",\"m\":1,\"o\":[\"a\",\"b\",\"c\",\"d\",\"e\"]}", 0);
+    TEST_ASSERT_EQUAL(4, s.ask.nopt);             // no máximo 4
+    TEST_ASSERT_EQUAL(6, s.ask.items());          // + Confirmar + no PC
+    TEST_ASSERT_EQUAL(0, s.ask.cursor);           // pergunta nova começa do topo
+    s.ask.cursor = 4;
+    TEST_ASSERT_TRUE(s.ask.on_confirm());
+    s.apply("{\"t\":\"ask\",\"id\":4,\"end\":1}", 10);
+    TEST_ASSERT_FALSE(s.ask_active(10));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_ask_message_items);
     RUN_TEST(test_perm_message_show_and_end);
     RUN_TEST(test_format_tokens);
     RUN_TEST(test_format_duration);

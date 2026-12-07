@@ -119,7 +119,7 @@ class Daemon:
                 self._alerts.pop(0)
             elif msg["t"] == "use_acct":
                 self._account_request(msg.get("id"))
-            elif msg["t"] == "perm":
+            elif msg["t"] in ("perm", "ask"):
                 self.permissions.on_device(msg)
             elif self.plugins is not None:
                 try:

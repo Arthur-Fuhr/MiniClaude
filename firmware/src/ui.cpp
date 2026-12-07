@@ -1,6 +1,7 @@
 #include "ui.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -499,4 +500,61 @@ void ui_permission(U8G2& g, const DeviceState& s, uint32_t now_ms) {
     int w = el >= total ? 0 : (int)((total - el) * 126 / total);
     g.drawBox(1, 55, w, 1);
     g.drawStr(1, 63, "1x SIM  segure NAO  2x PC");
+}
+
+// ---------- pergunta de múltipla escolha ----------
+
+void ui_ask(U8G2& g, const DeviceState& s, uint32_t now_ms) {
+    const DeviceState::Ask& q = s.ask;
+    // faixa de cima: título e "1/2"
+    g.drawBox(0, 0, 128, 14);
+    g.setDrawColor(0);
+    g.setFont(u8g2_font_6x10_tf);
+    g.drawStr(2, 11, q.h[0] ? q.h : "Pergunta");
+    if (q.n > 1) {
+        char k[8];
+        snprintf(k, sizeof k, "%u/%u", (unsigned)q.i, (unsigned)q.n);
+        g.drawStr(126 - g.getStrWidth(k), 11, k);
+    }
+    g.setDrawColor(1);
+    // a pergunta em até 2 linhas
+    g.setFont(u8g2_font_5x8_tf);
+    const int COLS = 25;
+    const char* t = q.q;
+    char line[COLS + 1];
+    for (int row = 0; row < 2 && *t; row++) {
+        int n = (int)strlen(t);
+        if (n > COLS) {
+            n = COLS;
+            for (int k = COLS; k > COLS / 2; k--)
+                if (t[k] == ' ') { n = k; break; }
+        }
+        memcpy(line, t, n);
+        line[n] = '\0';
+        g.drawStr(2, 23 + row * 9, line);
+        t += n;
+        while (*t == ' ') t++;
+    }
+    // item do cursor, grande, com setinhas e caixinha de marcar (várias)
+    const char* label = q.on_pc() ? "Responder no PC" : q.on_confirm() ? "Confirmar" : q.opts[q.cursor];
+    g.drawRFrame(0, 33, 128, 17, 3);
+    g.setFont(u8g2_font_7x14B_tf);
+    if (g.getStrWidth(label) > 104) g.setFont(u8g2_font_6x10_tf);
+    int x = (128 - g.getStrWidth(label)) / 2;
+    if (q.multi && q.cursor < q.nopt) {
+        x += 6;
+        if ((q.marked >> q.cursor) & 1) g.drawBox(x - 12, 37, 8, 8);
+        else g.drawFrame(x - 12, 37, 8, 8);
+    }
+    g.drawStr(x, 46, label);
+    // bolinhas: em qual item está
+    uint8_t n = q.items();
+    int x0 = 64 - n * 4;
+    for (uint8_t i = 0; i < n; i++) {
+        if (i == q.cursor) g.drawBox(x0 + i * 8, 52, 4, 3);
+        else g.drawFrame(x0 + i * 8, 52, 4, 3);
+    }
+    g.setFont(u8g2_font_5x8_tf);
+    g.drawStr(1, 63, q.multi && q.cursor < q.nopt ? "clique: outra  segure: marca"
+                                                    : "clique: outra  segure: escolhe");
 }

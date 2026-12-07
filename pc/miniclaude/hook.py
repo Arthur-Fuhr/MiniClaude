@@ -6,7 +6,7 @@ aparelho (o daemon devolve em até 25 s) e, se houver, escreve a decisão no std
 """
 import sys
 
-PERMISSION_WAIT_S = 28
+PERMISSION_WAIT_S = 115  # o daemon responde antes (permissão 25 s, cada pergunta 90 s)
 
 
 def _post(port: int, path: str, body: bytes, timeout: float):
@@ -18,10 +18,15 @@ def _post(port: int, path: str, body: bytes, timeout: float):
     return opener.open(req, timeout=timeout)
 
 
-def decision_output(answer) -> str:
-    """JSON que o Claude Code lê no stdout do gancho PermissionRequest ("" = não decide)."""
+def decision_output(answer, event: dict | None = None) -> str:
+    """JSON que o Claude Code lê no stdout do gancho PermissionRequest ("" = não decide).
+    answer {"answers": {...}}: respostas do AskUserQuestion, devolvidas junto com as perguntas."""
     import json
-    if answer == "allow":
+    if isinstance(answer, dict) and isinstance(answer.get("answers"), dict):
+        questions = ((event or {}).get("tool_input") or {}).get("questions", [])
+        decision = {"behavior": "allow",
+                    "updatedInput": {"questions": questions, "answers": answer["answers"]}}
+    elif answer == "allow":
         decision = {"behavior": "allow"}
     elif answer == "deny":
         decision = {"behavior": "deny", "message": "Recusado no botão do MiniClaude."}
@@ -40,12 +45,13 @@ def main() -> None:
             port = int(sys.argv[sys.argv.index("--port") + 1])
         body = sys.stdin.buffer.read()
         try:
-            name = json.loads(body).get("hook_event_name")
+            event = json.loads(body)
+            name = event.get("hook_event_name")
         except (ValueError, AttributeError):
-            name = None
+            event, name = None, None
         if name == "PermissionRequest":
             with _post(port, "/permission", body, PERMISSION_WAIT_S) as r:
-                out = decision_output(json.loads(r.read() or b"{}").get("decision"))
+                out = decision_output(json.loads(r.read() or b"{}").get("decision"), event)
             if out:
                 sys.stdout.write(out)
                 sys.stdout.flush()

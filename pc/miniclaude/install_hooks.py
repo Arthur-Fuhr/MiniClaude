@@ -12,8 +12,8 @@ from datetime import datetime
 from pathlib import Path
 
 EVENTS = ("UserPromptSubmit", "Stop", "Notification", "SessionEnd", "PermissionRequest")
-# PermissionRequest espera o botão do aparelho (até 25 s): precisa de mais tempo que os outros
-TIMEOUTS = {"PermissionRequest": 30}
+# PermissionRequest espera o botão do aparelho (permissão 25 s, pergunta até 90 s): precisa de mais tempo que os outros
+TIMEOUTS = {"PermissionRequest": 120}
 MARKER = "miniclaude.hook"
 MARKERS = ("miniclaude.hook", "miniclaude-hook")  # dev (python -m) e exe instalado
 SETTINGS = Path.home() / ".claude" / "settings.json"

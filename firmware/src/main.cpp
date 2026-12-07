@@ -34,6 +34,23 @@ static uint8_t meeting_seen = 0;  // último aviso de reunião do Teams que já 
 static MultiClick perm_clicks;    // pedido de permissão: 1 clique = sim, 2 = decidir no PC
 static uint16_t perm_seen = 0;    // último pedido que já acordou a tela
 
+// Responde a pergunta de múltipla escolha: índices escolhidos, ou "pc".
+static void ask_answer(bool pc) {
+    if (pc) {
+        Serial.printf("{\"t\":\"ask\",\"id\":%u,\"a\":\"pc\"}\n", (unsigned)state.ask.id);
+    } else {
+        String a;
+        for (uint8_t k = 0; k < state.ask.nopt; k++) {
+            bool pick = state.ask.multi ? (state.ask.marked >> k) & 1 : k == state.ask.cursor;
+            if (!pick) continue;
+            if (a.length()) a += ",";
+            a += k;
+        }
+        Serial.printf("{\"t\":\"ask\",\"id\":%u,\"a\":[%s]}\n", (unsigned)state.ask.id, a.c_str());
+    }
+    state.ask.active = false;
+}
+
 // Responde o pedido de permissão do Claude Code e tira da tela.
 static void perm_answer(const char* a) {
     Serial.printf("{\"t\":\"perm\",\"id\":%u,\"a\":\"%s\"}\n", (unsigned)state.perm.id, a);
@@ -114,6 +131,16 @@ void loop() {
         idle.touch(now);
         if (booting) {
             // entrando: o botão ainda não faz nada
+        } else if (state.ask_active(now)) {
+            // pergunta na frente: clique = próximo item, segurar = escolhe (marca, se várias)
+            DeviceState::Ask& q = state.ask;
+            if (ev == ButtonEvent::Short) q.cursor = (q.cursor + 1) % q.items();
+            else if (ev == ButtonEvent::Long) {
+                if (q.on_pc()) ask_answer(true);
+                else if (q.on_confirm()) { if (q.marked) ask_answer(false); }
+                else if (q.multi) q.marked ^= (uint8_t)(1u << q.cursor);
+                else ask_answer(false);
+            }
         } else if (state.perm_active(now)) {
             // pedido de permissão na frente: clique = aprova (2 cliques = decidir no PC),
             // segurar = recusa
@@ -177,6 +204,12 @@ void loop() {
         if (!booting) feedback_renew(now);
     }
 
+    static uint16_t ask_seen = 0;
+    if (state.ask_active(now) && state.ask.id != ask_seen) {
+        ask_seen = state.ask.id;
+        idle.touch(now);  // pergunta nova: acorda a tela
+    }
+
     // Pedido de permissão: acorda a tela; cliques contados viram a resposta
     if (state.perm_active(now)) {
         if (state.perm.id != perm_seen) {
@@ -217,7 +250,7 @@ void loop() {
         bool in_teams = launcher.is_open() && &cur == &APP_TEAMS && teams_active(state.tm, now) &&
                         state.tm.st == 'o' && teams_presence_color(state.tm.pr, r, g, b);
         feedback_set_teams(tm_on && teams_soon(state.tm, now), in_teams, r, g, b);
-        feedback_set_perm(state.perm_active(now));
+        feedback_set_perm(state.perm_active(now) || state.ask_active(now));
         feedback_update(state, now, muted, pc_connected(state, now),
                         in_claude || claude_led_outside());
     }
@@ -231,7 +264,8 @@ void loop() {
             //             > bomba do CS2 > descanso > app aberto > menu
             oled.clearBuffer();
             oled.setFontMode(1);
-            if (state.perm_active(now)) ui_permission(oled, state, now);
+            if (state.ask_active(now)) ui_ask(oled, state, now);
+            else if (state.perm_active(now)) ui_permission(oled, state, now);
             else if (app_prefs_is_open()) app_prefs_draw(oled, ctx, now);
             else if (busy) cur.draw(oled, ctx, now);
             else if (alert_here) ui_alert(oled, state, now, ctx.muted);
@@ -240,7 +274,7 @@ void loop() {
             else if (launcher.is_open()) cur.draw(oled, ctx, now);
             else launcher_draw(oled, ctx, launcher, now);
             // segurando depois de abrir/fechar o app: barrinha "segure: ajustes"
-            if (!state.perm_active(now) && !busy && !asleep && !alert_here && bomb == Cs2Overlay::None && cur.prefs)
+            if (!state.perm_active(now) && !state.ask_active(now) && !busy && !asleep && !alert_here && bomb == Cs2Overlay::None && cur.prefs)
                 ui_hold_hint(oled, button.held_ms(now));
             oled.sendBuffer();
         }

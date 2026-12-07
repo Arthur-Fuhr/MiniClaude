@@ -98,6 +98,11 @@ def perm_msg(fields: dict) -> bytes:
     return _encode({"t": "perm", **fields})
 
 
+def ask_msg(fields: dict) -> bytes:
+    """Pergunta de múltipla escolha do Claude (uma por vez): id, i, n, q, h, m, o, s; ou id + end."""
+    return _encode({"t": "ask", **fields})
+
+
 def parse_device_line(line: bytes) -> dict | None:
     try:
         obj = json.loads(line.decode("utf-8").strip())

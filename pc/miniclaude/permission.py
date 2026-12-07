@@ -1,5 +1,6 @@
 """Aprovar pelo aparelho: o Claude Code pede permissão (gancho PermissionRequest), o aparelho
-mostra o pedido e o botão responde.
+mostra o pedido e o botão responde. As perguntas de múltipla escolha do Claude (AskUserQuestion)
+passam pelo mesmo gancho e podem ser respondidas no aparelho também.
 
 O gancho fica esperando a resposta (até WAIT_S). Sem aparelho conectado, ou sem resposta a
 tempo, ou se a pessoa escolher "no PC", o gancho não decide nada e o Claude Code pergunta no
@@ -12,11 +13,15 @@ import logging
 import os
 import threading
 
-from .protocol import perm_msg
+from .protocol import ask_msg, perm_msg
 
 log = logging.getLogger(__name__)
 
-WAIT_S = 25          # quanto o gancho espera o botão (o timeout do gancho é maior: 30 s)
+WAIT_S = 25          # quanto um pedido de permissão espera o botão
+ASK_WAIT_S = 90      # quanto cada pergunta de múltipla escolha espera (o gancho espera até 120 s)
+QUESTION_MAX = 60
+OPT_MAX = 20
+MAX_OPTS = 4
 TEXT_MAX = 100  # 4 linhas de 25 letras na tela do aparelho
 DECISIONS = ("allow", "deny")
 
@@ -67,51 +72,100 @@ def summary(event: dict) -> tuple[str, str]:
     return _ascii(short_tool, 16), _ascii(text, TEXT_MAX)
 
 
+def ask_items(q: dict) -> tuple[str, str, bool, list[str]]:
+    """(pergunta, título, várias?, opções) de uma pergunta do AskUserQuestion, pro aparelho."""
+    opts = [_ascii((o or {}).get("label", "?"), OPT_MAX) for o in (q.get("options") or [])]
+    return (_ascii(q.get("question", ""), QUESTION_MAX), _ascii(q.get("header", ""), 12),
+            bool(q.get("multiSelect")), opts[:MAX_OPTS])
+
+
 class PermissionBroker:
     """Liga o pedido (thread do servidor HTTP) ao aparelho (thread do daemon)."""
 
-    def __init__(self, connected=lambda: True, wait_s: float = WAIT_S):
+    def __init__(self, connected=lambda: True, wait_s: float = WAIT_S,
+                 ask_wait_s: float = ASK_WAIT_S):
         self._connected = connected
         self.wait_s = wait_s
+        self.ask_wait_s = ask_wait_s
         self._lock = threading.Lock()
         self._ids = itertools.count(1)
-        self._waiting: dict[int, dict] = {}   # id -> {"ev": Event, "answer": str|None}
+        self._waiting: dict[int, dict] = {}   # id -> {"ev": Event, "msg": dict|None}
         self._outbox: list[bytes] = []
 
-    def ask(self, event: dict) -> str | None:
-        """Bloqueia até o botão responder. "allow" / "deny" ou None (decide no PC)."""
-        if not self._connected():
-            return None
-        pid = next(self._ids) % 1000 or 1
-        tool, text = summary(event)
-        slot = {"ev": threading.Event(), "answer": None}
+    def _new_id(self) -> int:
+        return next(self._ids) % 1000 or 1
+
+    def _wait(self, pid: int, msg: bytes, wait_s: float, end: bytes) -> dict | None:
+        """Manda msg ao aparelho e espera a resposta com esse id (None = tempo acabou)."""
+        slot = {"ev": threading.Event(), "msg": None}
         with self._lock:
             self._waiting[pid] = slot
-            self._outbox.append(perm_msg({"id": pid, "tool": tool, "txt": text,
-                                          "q": question(str(event.get("tool_name") or "?")),
-                                          "s": int(self.wait_s)}))
-        log.info("permissão %d: %s pedida no aparelho", pid, tool)
-        slot["ev"].wait(self.wait_s)
+            self._outbox.append(msg)
+        slot["ev"].wait(wait_s)
         with self._lock:
             self._waiting.pop(pid, None)
-            answer = slot["answer"]
-            if answer is None:  # ninguém respondeu: tira da tela
-                self._outbox.append(perm_msg({"id": pid, "end": 1}))
+            if slot["msg"] is None:  # ninguém respondeu: tira da tela
+                self._outbox.append(end)
+        return slot["msg"]
+
+    def ask(self, event: dict):
+        """Bloqueia até o botão responder. Devolve "allow" / "deny", {"answers": {...}} (pergunta
+        de múltipla escolha respondida) ou None (decide no PC)."""
+        if not self._connected():
+            return None
+        if event.get("tool_name") == "AskUserQuestion":
+            return self._ask_questions(event)
+        pid = self._new_id()
+        tool, text = summary(event)
+        log.info("permissão %d: %s pedida no aparelho", pid, tool)
+        msg = self._wait(pid, perm_msg({"id": pid, "tool": tool, "txt": text,
+                                        "q": question(str(event.get("tool_name") or "?")),
+                                        "s": int(self.wait_s)}),
+                         self.wait_s, perm_msg({"id": pid, "end": 1}))
+        answer = msg.get("a") if msg else None
+        answer = answer if answer in DECISIONS else None
         log.info("permissão %d: %s", pid, answer or "decidir no PC")
         return answer
 
+    def _ask_questions(self, event: dict):
+        """Uma pergunta por vez no aparelho. Qualquer "no PC" ou tempo esgotado: None."""
+        qs = (event.get("tool_input") or {}).get("questions") or []
+        if not qs:
+            return None
+        answers = {}
+        for i, q in enumerate(qs):
+            text, header, multi, opts = ask_items(q)
+            labels = [(o or {}).get("label", "") for o in (q.get("options") or [])][:MAX_OPTS]
+            if not opts:
+                return None
+            pid = self._new_id()
+            log.info("pergunta %d (%d/%d) no aparelho", pid, i + 1, len(qs))
+            msg = self._wait(pid, ask_msg({"id": pid, "i": i + 1, "n": len(qs), "q": text,
+                                           "h": header, "m": 1 if multi else 0, "o": opts,
+                                           "s": int(self.ask_wait_s)}),
+                             self.ask_wait_s, ask_msg({"id": pid, "end": 1}))
+            picked = msg.get("a") if msg else None
+            if not isinstance(picked, list) or not picked:
+                log.info("pergunta %d: responder no PC", pid)
+                return None
+            chosen = [labels[k] for k in picked if isinstance(k, int) and 0 <= k < len(labels)]
+            if not chosen:
+                return None
+            answers[q.get("question", "")] = chosen if multi else chosen[0]
+        log.info("perguntas respondidas no aparelho")
+        return {"answers": answers}
+
     def on_device(self, msg: dict) -> None:
-        """{"t":"perm","id":n,"a":"allow"|"deny"|"pc"}"""
+        """{"t":"perm","id":n,"a":"allow"|"deny"|"pc"} ou {"t":"ask","id":n,"a":[0,2]|"pc"}"""
         try:
             pid = int(msg.get("id"))
         except (TypeError, ValueError):
             return
-        a = msg.get("a")
         with self._lock:
             slot = self._waiting.get(pid)
             if slot is None:
                 return
-            slot["answer"] = a if a in DECISIONS else None
+            slot["msg"] = msg
             slot["ev"].set()
 
     def take_messages(self) -> list[bytes]:

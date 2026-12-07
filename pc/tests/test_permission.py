@@ -90,5 +90,54 @@ def test_hook_server_permission_endpoint():
 
 def test_install_hooks_permission_timeout():
     s = install_hooks.merge_hooks({}, "cmd")
-    assert s["hooks"]["PermissionRequest"][0]["hooks"][0]["timeout"] == 30
+    assert s["hooks"]["PermissionRequest"][0]["hooks"][0]["timeout"] == 120
     assert s["hooks"]["Stop"][0]["hooks"][0]["timeout"] == 5
+
+
+ASK = {"tool_name": "AskUserQuestion", "tool_input": {"questions": [
+    {"question": "Qual banco de dados?", "header": "Banco", "multiSelect": False,
+     "options": [{"label": "Postgres"}, {"label": "SQLite"}]},
+    {"question": "Quais extras?", "header": "Extras", "multiSelect": True,
+     "options": [{"label": "Cache"}, {"label": "Fila"}, {"label": "Logs"}]}]}}
+
+
+def answer_each(broker, answers):
+    def run():
+        for a in answers:
+            for _ in range(200):
+                msgs = [json.loads(m) for m in broker.take_messages()]
+                asks = [m for m in msgs if m.get("t") == "ask" and "q" in m]
+                if asks:
+                    broker.on_device({"t": "ask", "id": asks[0]["id"], "a": a})
+                    break
+                time.sleep(0.01)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def test_ask_questions_one_by_one():
+    b = PermissionBroker(ask_wait_s=2)
+    answer_each(b, [[1], [0, 2]])
+    assert b.ask(ASK) == {"answers": {"Qual banco de dados?": "SQLite",
+                                      "Quais extras?": ["Cache", "Logs"]}}
+
+
+def test_ask_pc_on_any_question_gives_none():
+    b = PermissionBroker(ask_wait_s=2)
+    answer_each(b, [[0], "pc"])
+    assert b.ask(ASK) is None
+
+
+def test_ask_message_shape():
+    b = PermissionBroker(ask_wait_s=0.05)
+    assert b.ask(ASK) is None
+    m = json.loads(b.take_messages()[0])
+    assert m == {"t": "ask", "id": m["id"], "i": 1, "n": 2, "q": "Qual banco de dados?",
+                 "h": "Banco", "m": 0, "o": ["Postgres", "SQLite"], "s": 0}
+
+
+def test_decision_output_with_answers():
+    out = json.loads(hook.decision_output({"answers": {"Qual banco de dados?": "SQLite"}}, ASK))
+    d = out["hookSpecificOutput"]["decision"]
+    assert d["behavior"] == "allow"
+    assert d["updatedInput"]["questions"] == ASK["tool_input"]["questions"]
+    assert d["updatedInput"]["answers"] == {"Qual banco de dados?": "SQLite"}

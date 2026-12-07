@@ -78,6 +78,31 @@ struct DeviceState {
         uint32_t secs = 0;  // quanto o PC espera
     };
     Perm perm;
+
+    // Pergunta de múltipla escolha do Claude (mensagem "ask", uma por vez). Itens do
+    // carrossel: as opções, depois "Confirmar" (só se várias) e "Responder no PC".
+    struct Ask {
+        static constexpr uint8_t MAX_OPTS = 4;
+        bool active = false;
+        uint16_t id = 0;
+        uint8_t i = 1, n = 1;      // pergunta i de n
+        char q[61] = "";
+        char h[13] = "";
+        bool multi = false;
+        char opts[MAX_OPTS][21] = {};
+        uint8_t nopt = 0;
+        uint8_t cursor = 0;
+        uint8_t marked = 0;        // bits das opções marcadas (várias)
+        uint32_t start_ms = 0;
+        uint32_t secs = 0;
+        uint8_t items() const { return nopt + (multi ? 2 : 1); }
+        bool on_confirm() const { return multi && cursor == nopt; }
+        bool on_pc() const { return cursor == items() - 1; }
+    };
+    Ask ask;
+    bool ask_active(uint32_t now_ms) const {
+        return ask.active && now_ms - ask.start_ms < ask.secs * 1000u;
+    }
     bool perm_active(uint32_t now_ms) const {
         return perm.active && now_ms - perm.start_ms < perm.secs * 1000u;
     }
