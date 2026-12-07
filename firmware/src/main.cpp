@@ -29,6 +29,7 @@ static bool asleep = false;
 static Settings cfg;              // Configurações (salvas na memória que não apaga)
 static DoneTimeout done_timeout;  // "Pronto some" sozinho
 static uint8_t renew_seen = 0;    // último "renew" do PC que já bipou
+static uint8_t meeting_seen = 0;  // último aviso de reunião do Teams que já bipou
 static AppLauncher launcher(1);  // menu de apps (tela inicial); a lista vem de apps_visible
 
 // Aplica as configurações no hardware (som, luz, brilho).
@@ -160,6 +161,15 @@ void loop() {
         if (!booting) feedback_renew(now);
     }
 
+    // Reunião do Teams em 5 min: bipe (uma vez por reunião), se o app está instalado
+    if (state.tm.alert_seq != meeting_seen) {
+        meeting_seen = state.tm.alert_seq;
+        if (!booting && (state.apps_on & APP_BIT_TEAMS)) {
+            feedback_meeting(now);
+            idle.touch(now);  // acorda a tela
+        }
+    }
+
     // "Pronto some": tira o alerta "pronto" da frente depois do tempo escolhido
     // (conta a partir de quando o alerta aparece no app Claude, não de quando chegou)
     if (alert_here && done_timeout.due(state, now, claude_done_timeout_ms())) {
@@ -172,7 +182,13 @@ void loop() {
     else {
         feedback_set_bomb(busy ? Cs2Overlay::None : bomb, cs2_bomb_left_ms(state.cs2, now),
                           cs2_is_quiet(state.cs2) || !cs2_bomb_beep_on());
-        feedback_set_mic_off((state.apps_on & APP_BIT_DISCORD) && discord_mic_off(state.dc, now));
+        bool tm_on = state.apps_on & APP_BIT_TEAMS;
+        feedback_set_mic_off(((state.apps_on & APP_BIT_DISCORD) && discord_mic_off(state.dc, now)) ||
+                             (tm_on && teams_mic_off(state.tm, now)));
+        uint8_t r = 0, g = 0, b = 0;
+        bool in_teams = launcher.is_open() && &cur == &APP_TEAMS && teams_active(state.tm, now) &&
+                        state.tm.st == 'o' && teams_presence_color(state.tm.pr, r, g, b);
+        feedback_set_teams(tm_on && teams_soon(state.tm, now), in_teams, r, g, b);
         feedback_update(state, now, muted, pc_connected(state, now),
                         in_claude || claude_led_outside());
     }

@@ -4,6 +4,7 @@
 #include "cs2.h"
 #include "music.h"
 #include "discord.h"
+#include "teams.h"
 #include "monitor.h"
 
 struct Alert {
@@ -63,6 +64,7 @@ struct DeviceState {
     Music music;
     Discord dc;  // app Discord (mensagem "dc")
     PcMon mon;  // app Monitor do PC
+    Teams tm;   // app Teams (mensagem "tm")
 
     bool apply(const char* json_line, uint32_t now_ms);
     void ack();

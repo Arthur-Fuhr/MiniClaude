@@ -6,11 +6,12 @@
 #include "settings_store.h"
 #include "discord.h"
 #include "monitor.h"
+#include "teams.h"
 #include "ui.h"
 
 // Ordem do menu (o primeiro aparece ao ligar).
-const App* const APPS[] = {&APP_CLAUDE, &APP_CS2, &APP_MUSIC, &APP_DISCORD, &APP_MONITOR, &APP_SETTINGS};
-const uint8_t APP_BITS[] = {0, APP_BIT_CS2, APP_BIT_MUSIC, APP_BIT_DISCORD, APP_BIT_MONITOR, 0};
+const App* const APPS[] = {&APP_CLAUDE, &APP_CS2, &APP_MUSIC, &APP_DISCORD, &APP_TEAMS, &APP_MONITOR, &APP_SETTINGS};
+const uint8_t APP_BITS[] = {0, APP_BIT_CS2, APP_BIT_MUSIC, APP_BIT_DISCORD, APP_BIT_TEAMS, APP_BIT_MONITOR, 0};
 const uint8_t APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
 static_assert(sizeof(APP_BITS) == sizeof(APPS) / sizeof(APPS[0]), "um bit por app");
 static_assert(sizeof(APPS) / sizeof(APPS[0]) <= MAX_APPS, "aumente MAX_APPS");
@@ -85,7 +86,10 @@ void launcher_draw(U8G2& g, AppContext& c, const AppLauncher& l, uint32_t now_ms
         if (!l.icon_x(i, now_ms, ICON_X + drift, x)) continue;
         const App& a = app_at(i);
         a.icon(g, x, ICON_Y, now_ms);
-        if (&a == &APP_CLAUDE && c.state.current()) {  // alerta esperando: pontinho no ícone
+        bool dot = (&a == &APP_CLAUDE && c.state.current()) ||  // alerta esperando
+                   (&a == &APP_TEAMS && teams_active(c.state.tm, now_ms) &&  // chat novo / reunião
+                    (c.state.tm.unread > 0 || teams_soon(c.state.tm, now_ms)));
+        if (dot) {  // pontinho no ícone
             g.setDrawColor(0);
             g.drawDisc(x + 30, ICON_Y + 1, 5);
             g.setDrawColor(1);

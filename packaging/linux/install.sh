@@ -39,6 +39,8 @@ if ((${#missing[@]})); then
 fi
 
 # ---------- programa ----------
+# atualizando: fecha o que está aberto (senão a versão velha continua rodando)
+pkill -f "$VENV/bin/python -m miniclaude" 2>/dev/null && sleep 1 || true
 say "Criando o ambiente em $VENV"
 # --system-site-packages: o ícone da bandeja usa o python3-gi do sistema
 python3 -m venv --system-site-packages "$VENV"

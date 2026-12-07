@@ -13,3 +13,4 @@ packaging/build.log
 packaging/miniclaude.ico
 
 *.3dmbak
+pc/build/

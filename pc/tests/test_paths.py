@@ -33,12 +33,14 @@ def test_config_roundtrip_with_account_asked(tmp_path):
     p = tmp_path / "config.toml"
     assert load_config(p) == {"port": "", "account_connected": False, "account_asked": False,
                               "active_account": "1", "plugins": [], "cs2_token": "", "cs2_dir": "",
-                              "discord_client_id": "", "discord_client_secret": ""}
+                              "discord_client_id": "", "discord_client_secret": "",
+                              "teams_client_id": "", "teams_tenant": ""}
     save_config(p, {"port": "COM8", "account_connected": True, "account_asked": True,
                     "active_account": "2"})
     assert load_config(p) == {"port": "COM8", "account_connected": True, "account_asked": True,
                               "active_account": "2", "plugins": [], "cs2_token": "", "cs2_dir": "",
-                              "discord_client_id": "", "discord_client_secret": ""}
+                              "discord_client_id": "", "discord_client_secret": "",
+                              "teams_client_id": "", "teams_tenant": ""}
 
 
 def test_config_roundtrip_plugins(tmp_path):

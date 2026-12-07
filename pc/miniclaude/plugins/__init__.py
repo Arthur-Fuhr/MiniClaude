@@ -51,7 +51,12 @@ MONITOR = PluginInfo("monitor", "Monitor do PC",
                      "Uso de CPU, GPU e RAM, temperaturas e um gráfico do último minuto, pra "
                      "deixar do lado enquanto joga ou compila. Só lê enquanto o app está aberto "
                      "no aparelho.", optional=True)
-PLUGINS = [CLAUDE, CS2, MUSIC, DISCORD, MONITOR]
+TEAMS = PluginInfo("teams", "Microsoft Teams",
+                   "Seu status (com a cor no LED), a próxima reunião com aviso 5 min antes e "
+                   "quantos chats têm mensagem nova. 1 clique muta/desmuta o microfone do PC. "
+                   "Usa o Microsoft Graph com um app seu no Azure: só leitura, sem senha "
+                   "guardada.", optional=True)
+PLUGINS = [CLAUDE, CS2, MUSIC, DISCORD, MONITOR, TEAMS]
 
 
 def find(pid: str) -> PluginInfo | None:
@@ -95,9 +100,14 @@ def status(cfg: dict, pid: str) -> tuple[bool, str]:
         return False, "Clique em Instalar pra ver a música no aparelho."
     if pid == "discord":
         return _discord_status(cfg)
+    if pid == "teams":
+        return _teams_status(cfg)
     if pid == "monitor":
         if not is_installed(cfg, "monitor"):
             return False, "Clique em Instalar e abra o app Monitor no aparelho."
+        import sys
+        if sys.platform != "win32":
+            return True, "Ligado ✓  Abra o app Monitor no aparelho."
         return True, ("Ligado ✓  Temperatura da CPU só com o LibreHardwareMonitor aberto "
                       "(servidor web na porta 8085).")
     if pid != "cs2":
@@ -123,6 +133,9 @@ def install(cfg: dict, pid: str, cfg_dir: Path | None = None) -> str:
     p = find(pid)
     if p is None or not p.optional:
         return "Esse app já vem ligado."
+    if pid == "teams" and not cfg.get("teams_client_id"):
+        raise PluginError("Antes clique em Configurar… e cole o Application (client) ID do "
+                          "seu app no Azure.")
     if pid == "discord" and not discord_configured(cfg):
         raise PluginError("Antes clique em Configurar… e cole o Client ID e o Client Secret "
                           "do seu app do Discord.")
@@ -130,6 +143,9 @@ def install(cfg: dict, pid: str, cfg_dir: Path | None = None) -> str:
         cfg["plugins"] = [*cfg.get("plugins", []), pid]
     if pid == "discord":
         return "Pronto! Na primeira vez o Discord abre uma janelinha: clique em Autorizar."
+    if pid == "teams":
+        return ("Pronto! Abra o app Teams no aparelho: ele mostra um código. Entre em "
+                "microsoft.com/devicelogin, digite o código e entre com a conta de trabalho.")
     if pid == "cs2":
         if cfg_dir is not None:
             cfg["cs2_dir"] = str(cfg_dir)
@@ -176,11 +192,42 @@ def set_discord_credentials(cfg: dict, client_id: str, secret: str) -> str:
     return "Guardado só neste PC."
 
 
+# ---------- Teams ----------
+
+def _teams_status(cfg: dict) -> tuple[bool, str]:
+    if not cfg.get("teams_client_id"):
+        return False, ("Precisa de um app seu no portal do Azure (uns 3 minutos). "
+                       "Clique em Configurar… pra ver o passo a passo.")
+    if not is_installed(cfg, "teams"):
+        return False, "Configurado. Clique em Instalar."
+    return True, ("Ligado ✓  Na primeira vez o aparelho mostra um código pra digitar em "
+                  "microsoft.com/devicelogin.")
+
+
+def set_teams_config(cfg: dict, client_id: str, tenant: str = "") -> str:
+    import re
+    cid, tenant = client_id.strip(), tenant.strip()
+    if not re.fullmatch(r"[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}", cid):
+        raise PluginError("O Application (client) ID tem o formato "
+                          "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx. Copie de novo no portal.")
+    if tenant and not re.fullmatch(r"[A-Za-z0-9.-]{3,}", tenant):
+        raise PluginError("O Directory (tenant) ID parece errado. Pode deixar em branco.")
+    changed = (cid, tenant) != (cfg.get("teams_client_id"), cfg.get("teams_tenant"))
+    cfg["teams_client_id"], cfg["teams_tenant"] = cid, tenant
+    if changed:
+        from .teams import token_store
+        token_store().clear()  # login de novo com o app novo
+    return "Guardado só neste PC."
+
+
 def uninstall(cfg: dict, pid: str) -> str:
     p = find(pid)
     if p is None or not p.optional:
         return "Esse app não sai."
     cfg["plugins"] = [x for x in cfg.get("plugins", []) if x != pid]
+    if pid == "teams":
+        from .teams import token_store
+        token_store().clear()
     if pid == "cs2":
         d = cs2_cfg_dir(cfg)
         if d is not None and cs2_paths.remove_cfg(d):
@@ -241,6 +288,7 @@ class PluginHost:
         self.cfg = cfg
         self.start_threads = start_threads
         self._discord = None
+        self._teams = None
         self.clock = clock
         self.gsi_port = gsi_port
         self._cs2_state = None
@@ -279,6 +327,13 @@ class PluginHost:
         elif not want_dc and self._discord is not None:
             self._discord.stop()
             self._discord = None
+        want_tm = is_installed(self.cfg, "teams")
+        if want_tm and self._teams is None:
+            from .teams import TeamsPlugin
+            self._teams = TeamsPlugin(self.cfg, start_thread=self.start_threads)
+        elif not want_tm and self._teams is not None:
+            self._teams.stop()
+            self._teams = None
         want_mon = is_installed(self.cfg, "monitor")
         if want_mon and self._monitor is None:
             self._start_monitor()
@@ -360,6 +415,9 @@ class PluginHost:
         if self._discord is not None:
             self._discord.stop()
             self._discord = None
+        if self._teams is not None:
+            self._teams.stop()
+            self._teams = None
         self._stop_monitor()
         if self._cs2_server is not None:
             self._cs2_server.shutdown()
@@ -376,7 +434,7 @@ class PluginHost:
 
     def on_device(self, msg: dict) -> None:
         """Comando do aparelho pra um plugin. Música: {"t":"media","a":"toggle"|"next"|"prev"};
-        Discord: {"t":"dc","a":"mute"|"deaf"}; Monitor: {"t":"mon","on":0|1} (app aberto)."""
+        Discord: {"t":"dc","a":"mute"|"deaf"}; Teams: {"t":"tm","a":"mute"}; Monitor: {"t":"mon","on":0|1} (app aberto)."""
         if msg.get("t") == "media" and self._music is not None:
             self._music.command(msg.get("a"))
         elif msg.get("t") == "mon" and self._monitor is not None:
@@ -385,6 +443,8 @@ class PluginHost:
             a = msg.get("a")
             if a in ("mute", "deaf"):
                 self._discord.client.command(a)
+        elif msg.get("t") == "tm" and self._teams is not None and msg.get("a") == "mute":
+            self._teams.client.command("mute")
 
     def apps_message(self) -> bytes:
         return apps_msg(enabled_ids(self.cfg))
@@ -408,6 +468,9 @@ class PluginHost:
         dc = self._discord
         if dc is not None and (dc.state.take_changed() or heartbeat):
             out.append(dc.state.message())
+        t = self._teams
+        if t is not None and (t.state.take_changed() or heartbeat):
+            out.append(t.state.message())
         with self._mon_lock:
             if self._mon_pending is not None:
                 out.append(self._mon_pending)

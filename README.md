@@ -76,6 +76,14 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
 - **Segurar** volta pro menu. Com música tocando a tela não dorme.
 - Sem música: "ABRA O SPOTIFY".
 
+### App Teams (opcional)
+
+- Seu status do Teams (Disponível, Ocupado, Em reunião, Não incomodar, Ausente) e, com o app aberto, o LED na cor dele.
+- Quantos chats têm mensagem nova e a próxima reunião com quanto falta. **5 min antes**: bipe, LED roxo piscando e pontinho no ícone, mesmo fora do app.
+- **Clique** muta/desmuta o microfone do PC (no Linux, o microfone padrão do sistema; o botão de mudo do Teams na tela não muda junto). Numa reunião com o mudo ligado o LED fica vermelho. **Segurar** volta pro menu.
+- Precisa de um app seu no portal do Azure (Entra ID) com a conta de trabalho: a janela Apps → Teams → Configurar… explica. No primeiro uso o aparelho mostra um código pra digitar em `microsoft.com/devicelogin`. Se aparecer "PECA AO TI", sua empresa exige que o administrador aprove o app.
+- Só funciona com conta de trabalho/escola: a Microsoft não dá status nem chats de conta pessoal pela API.
+
 ### App Claude
 
 - Telas USO → SESSOES → AGORA → RITMO. **Clique** troca de tela; **segurar** volta pro menu.

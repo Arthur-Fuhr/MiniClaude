@@ -26,5 +26,10 @@ void feedback_set_bomb(Cs2Overlay ov, uint32_t left_ms, bool quiet);
 // Discord: numa call com o microfone mudo (ou surdo). O LED fica vermelho no lugar da cor do
 // limite; alertas do Claude e a bomba do CS2 continuam na frente.
 void feedback_set_mic_off(bool off);
+// Teams: soon = reunião em até 5 min (LED roxo piscando, por cima da cor do limite e do mudo);
+// presence = mostrar a cor do status (com o app Teams aberto), r/g/b = a cor.
+void feedback_set_teams(bool soon, bool presence, uint8_t r, uint8_t g, uint8_t b);
+// Aviso de reunião: duas notinhas. Respeita o volume.
+void feedback_meeting(uint32_t now_ms);
 // Entrada: o LED passa vermelho → verde → azul e apaga no fim. t_ms = tempo desde que ligou.
 void feedback_boot(uint32_t t_ms);

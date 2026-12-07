@@ -31,6 +31,16 @@ void feedback_set_sound(bool on) { sound_on = on; }
 void feedback_set_led(uint8_t level) { led_level = level; }
 void feedback_set_mic_off(bool off) { mic_off = off; }
 
+static bool tm_soon = false, tm_presence = false;
+static uint8_t tm_r = 0, tm_g = 0, tm_b = 0;
+void feedback_set_teams(bool soon, bool presence, uint8_t r, uint8_t g, uint8_t b) {
+    tm_soon = soon;
+    tm_presence = presence;
+    tm_r = r;
+    tm_g = g;
+    tm_b = b;
+}
+
 void feedback_click(uint32_t now_ms) { feedback_beep(now_ms, 1800, 40); }
 
 void feedback_beep(uint32_t now_ms, uint32_t freq, uint32_t ms) {
@@ -101,6 +111,26 @@ static uint32_t renew_tone(uint32_t now_ms) {
     return 0;
 }
 
+static uint32_t meeting_start = 0;
+static bool meeting_on = false;
+
+void feedback_meeting(uint32_t now_ms) {
+    meeting_start = now_ms;
+    meeting_on = true;
+}
+
+// "Reunião daqui a pouco": duas notas descendo, repetidas (sol-mi, sol-mi).
+static uint32_t meeting_tone(uint32_t now_ms) {
+    if (!meeting_on) return 0;
+    uint32_t t = now_ms - meeting_start;
+    if (t >= 900) {
+        meeting_on = false;
+        return 0;
+    }
+    uint32_t k = t % 450;
+    return k < 150 ? 1568 : k < 300 ? 1319 : 0;
+}
+
 static Cs2Overlay bomb_ov = Cs2Overlay::None;
 static Cs2Overlay bomb_prev = Cs2Overlay::None;
 static uint32_t bomb_left = 0;
@@ -165,6 +195,7 @@ void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool con
     // Alertas são silenciosos (pedido do usuário): só LED e tela.
     const Alert* a = alert_led ? s.current() : nullptr;
     uint32_t f = (int32_t)(click_until - now_ms) > 0 ? beep_freq : renew_tone(now_ms);
+    if (!f) f = meeting_tone(now_ms);
     if (!connected) {
         set_led(0, 0, 0);
     } else if (a && a->kind == 'd') {
@@ -172,8 +203,13 @@ void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool con
         set_led(0, on ? 255 : 0, 0);
     } else if (a) {
         set_led(255, 80, 0);
+    } else if (tm_soon) {
+        bool on = (now_ms / 400) % 2 == 0;  // reunião do Teams daqui a pouco: roxo piscando
+        set_led(on ? 140 : 0, 0, on ? 255 : 0);
     } else if (mic_off) {
-        set_led(150, 0, 0);  // mudo no Discord: vermelho firme (o do limite é bem fraquinho)
+        set_led(150, 0, 0);  // mudo no Discord/Teams: vermelho firme (o do limite é bem fraquinho)
+    } else if (tm_presence) {
+        set_led(tm_r / 2, tm_g / 2, tm_b / 2);  // app Teams aberto: cor do status
     } else {
         // parado: cor do limite (azul / amarelo / vermelho) fraquinha;
         // trabalhando: a mesma cor "respirando"

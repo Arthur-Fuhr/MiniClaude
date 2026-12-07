@@ -85,6 +85,7 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
             if (id && !strcmp(id, "music")) apps_on |= APP_BIT_MUSIC;
             if (id && !strcmp(id, "discord")) apps_on |= APP_BIT_DISCORD;
             if (id && !strcmp(id, "monitor")) apps_on |= APP_BIT_MONITOR;
+            if (id && !strcmp(id, "teams")) apps_on |= APP_BIT_TEAMS;
         }
     } else if (!strcmp(t, "cs2")) {
         auto ch = [&](const char* key, char def) {
@@ -115,6 +116,12 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
         dc.apply(doc["st"] | "off", doc["ch"].is<const char*>() ? doc["ch"].as<const char*>() : nullptr,
                  doc["mu"] | false, doc["de"] | false, us, n, (uint8_t)(sp < 0 ? 0 : sp > 255 ? 255 : sp),
                  (uint16_t)(total < 0 ? 0 : total > 999 ? 999 : total), now_ms);
+    } else if (!strcmp(t, "tm")) {
+        const char* pr = doc["pr"] | "O";
+        const char* mt = doc["mt"].is<const char*>() ? doc["mt"].as<const char*>() : nullptr;
+        int mu = doc["mu"].is<int>() ? doc["mu"].as<int>() : -1;
+        tm.apply(doc["st"] | "off", doc["cd"] | "", pr[0], doc["un"] | 0, mt, doc["mi"] | 0,
+                 (doc["on"] | 0) != 0, mu, now_ms);
     } else if (!strcmp(t, "mon")) {
         auto num = [&](const char* key) -> int32_t {
             return doc[key].is<int32_t>() ? doc[key].as<int32_t>() : -1;

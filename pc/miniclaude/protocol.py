@@ -88,6 +88,11 @@ def discord_msg(fields: dict) -> bytes:
     return _encode({"t": "dc", **fields})
 
 
+def teams_msg(fields: dict) -> bytes:
+    """Teams (ver plugins/teams.py): st, cd, pr, un, mt, mi, on, mu. Nunca token nem mensagem."""
+    return _encode({"t": "tm", **fields})
+
+
 def parse_device_line(line: bytes) -> dict | None:
     try:
         obj = json.loads(line.decode("utf-8").strip())
