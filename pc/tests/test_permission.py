@@ -141,3 +141,12 @@ def test_decision_output_with_answers():
     assert d["behavior"] == "allow"
     assert d["updatedInput"]["questions"] == ASK["tool_input"]["questions"]
     assert d["updatedInput"]["answers"] == {"Qual banco de dados?": "SQLite"}
+
+
+def test_exit_plan_mode_summary_and_decision():
+    ev = {"tool_name": "ExitPlanMode", "tool_input": {"plan": "## Plano\n- **Passo 1**: criar X"}}
+    assert summary(ev) == ("ExitPlanMode", "Plano Passo 1 : criar X")
+    from miniclaude.permission import question
+    assert question("ExitPlanMode") == "Aprovar o plano?"
+    d = json.loads(hook.decision_output("allow", ev))["hookSpecificOutput"]["decision"]
+    assert d == {"behavior": "allow", "updatedInput": ev["tool_input"]}

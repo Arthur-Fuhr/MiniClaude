@@ -38,7 +38,8 @@ _QUESTIONS = {"Bash": "Rodar este comando?", "Edit": "Alterar este arquivo?",
               "MultiEdit": "Alterar este arquivo?", "Write": "Criar/gravar arquivo?",
               "NotebookEdit": "Alterar o notebook?", "Read": "Ler este arquivo?",
               "WebFetch": "Abrir este site?", "WebSearch": "Pesquisar na web?",
-              "Agent": "Chamar um agente?", "Task": "Chamar um agente?"}
+              "Agent": "Chamar um agente?", "Task": "Chamar um agente?",
+              "ExitPlanMode": "Aprovar o plano?"}
 
 
 def question(tool: str) -> str:
@@ -58,6 +59,10 @@ def summary(event: dict) -> tuple[str, str]:
         inp = {}
     if tool == "Bash":
         text = inp.get("command", "")
+    elif tool == "ExitPlanMode":
+        # o plano é markdown: tira os # e * e mostra o começo
+        import re
+        text = re.sub(r"[#*`>_-]+", " ", str(inp.get("plan", "")))
     elif tool in ("Edit", "Write", "MultiEdit", "NotebookEdit", "Read"):
         text = os.path.basename(str(inp.get("file_path") or inp.get("notebook_path") or ""))
     elif tool in ("WebFetch",):

@@ -28,6 +28,9 @@ def decision_output(answer, event: dict | None = None) -> str:
                     "updatedInput": {"questions": questions, "answers": answer["answers"]}}
     elif answer == "allow":
         decision = {"behavior": "allow"}
+        if (event or {}).get("tool_name") == "ExitPlanMode":
+            # o ExitPlanMode só aceita "allow" com o input de volta (o plano aprovado)
+            decision["updatedInput"] = (event or {}).get("tool_input") or {}
     elif answer == "deny":
         decision = {"behavior": "deny", "message": "Recusado no botão do MiniClaude."}
     else:
