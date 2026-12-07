@@ -1,6 +1,7 @@
 #include "ui.h"
 
 #include "weather_draw.h"
+#include "install_qr.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -569,4 +570,29 @@ void ui_ask(U8G2& g, const DeviceState& s, uint32_t now_ms) {
     g.setFont(u8g2_font_5x8_tf);
     g.drawStr(1, 63, q.multi && q.cursor < q.nopt ? "clique: outra  segure: marca"
                                                     : "clique: outra  segure: escolhe");
+}
+
+// ---------- instalar o programa do PC ----------
+
+void ui_install(U8G2& g, uint32_t now_ms) {
+    // QR code com 2 px por módulo, em fundo aceso com margem (o celular lê escuro no claro)
+    const int S = 2, X = 1, Y = 1, N = INSTALL_QR_SIZE;
+    g.drawBox(X, Y, N * S + 4, N * S + 4);
+    g.setDrawColor(0);
+    for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++)
+            if (INSTALL_QR[y * INSTALL_QR_ROW_BYTES + x / 8] & (0x80 >> (x % 8)))
+                g.drawBox(X + 2 + x * S, Y + 2 + y * S, S, S);
+    g.setDrawColor(1);
+    // texto à direita
+    int tx = X + N * S + 8;
+    g.setFont(u8g2_font_6x10_tf);
+    g.drawStr(tx, 10, "Instale o");
+    g.drawStr(tx, 20, "MiniClaude");
+    g.drawStr(tx, 30, "no PC:");
+    g.setFont(u8g2_font_5x8_tf);
+    bool blink = (now_ms / 700) % 2;
+    g.drawStr(tx, 42, blink ? "aponte a" : "ou abra");
+    g.drawStr(tx, 51, blink ? "camera" : "arthur-fuhr");
+    g.drawStr(tx, 60, blink ? "no QR" : ".github.io");
 }

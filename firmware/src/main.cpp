@@ -32,6 +32,9 @@ static Settings cfg;              // Configurações (salvas na memória que nã
 static DoneTimeout done_timeout;  // "Pronto some" sozinho
 static uint8_t renew_seen = 0;    // último "renew" do PC que já bipou
 static uint8_t meeting_seen = 0;  // último aviso de reunião do Teams que já bipou
+// Ligou e o PC não mandou nada nesse tempo: provavelmente não tem o programa instalado.
+static const uint32_t INSTALL_AFTER_MS = 15000;
+static bool install_hidden = false;  // botão apertado na tela "Instale o MiniClaude"
 static MultiClick perm_clicks;    // pedido de permissão: 1 clique = sim, 2 = decidir no PC
 static uint16_t perm_seen = 0;    // último pedido que já acordou a tela
 
@@ -136,6 +139,8 @@ void loop() {
         idle.touch(now);
         if (booting) {
             // entrando: o botão ainda não faz nada
+        } else if (!install_hidden && state.last_msg_ms == 0 && now > INSTALL_AFTER_MS) {
+            install_hidden = true;  // qualquer aperto esconde e libera o aparelho (jogo, músicas)
         } else if (state.ask_active(now)) {
             // pergunta na frente: clique = próximo item, segurar = escolhe (marca, se várias)
             DeviceState::Ask& q = state.ask;
@@ -272,7 +277,9 @@ void loop() {
             //             > bomba do CS2 > descanso > app aberto > menu
             oled.clearBuffer();
             oled.setFontMode(1);
-            if (state.ask_active(now)) ui_ask(oled, state, now);
+            if (!install_hidden && state.last_msg_ms == 0 && now > INSTALL_AFTER_MS)
+                ui_install(oled, now);  // nada do PC desde que ligou: sem o programa
+            else if (state.ask_active(now)) ui_ask(oled, state, now);
             else if (state.perm_active(now)) ui_permission(oled, state, now);
             else if (app_prefs_is_open()) app_prefs_draw(oled, ctx, now);
             else if (busy) cur.draw(oled, ctx, now);
