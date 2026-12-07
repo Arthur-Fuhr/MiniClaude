@@ -25,6 +25,20 @@ pio run -t upload
 
 Configuração e log ficam em `%APPDATA%\MiniClaude`. Para remover: Configurações do Windows → Aplicativos → MiniClaude (remove ganchos e início automático também).
 
+### Linux
+
+```bash
+bash packaging/linux/install.sh
+```
+
+- Instala só pro seu usuário em `~/.local/share/MiniClaude` (atalho no menu de aplicativos e comando `miniclaude` em `~/.local/bin`), liga os ganchos do Claude Code e o início automático (`~/.config/autostart`).
+- Pede o `sudo` só se faltar algo: os pacotes `python3-venv`, `python3-tk`, `python3-gi` e `gir1.2-ayatanaappindicator3-0.1` (ícone perto do relógio), e pra pôr você no grupo `dialout` (porta USB). Nesse caso, saia da sessão e entre de novo.
+- No GNOME o ícone precisa da extensão AppIndicator (já vem no Ubuntu e no Zorin).
+- Se o aparelho não conectar no Ubuntu, o `brltty` pode estar pegando a porta do CH340: `sudo apt remove brltty`.
+- Música usa o MPRIS (Spotify, Firefox, Chrome, VLC...); temperatura da CPU vem dos sensores do kernel; CS2 acha a Steam normal, Flatpak ou Snap; Discord usa o socket local (`discord-ipc-0`).
+
+Configuração e log ficam em `~/.config/MiniClaude`. Para remover: `bash packaging/linux/uninstall.sh`.
+
 ### Pelo terminal (desenvolvimento)
 
 ```powershell

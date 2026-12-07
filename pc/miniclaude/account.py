@@ -3,7 +3,7 @@
 Cada conta é uma pasta de configuração do Claude Code (o jeito que a documentação
 do Claude Code recomenda pra várias contas: CLAUDE_CONFIG_DIR):
 - Conta 1: a pasta normal (~/.claude), a mesma do Claude Code do terminal.
-- Conta 2, 3...: %APPDATA%\\MiniClaude\\contas\\<n>, com login próprio, só do MiniClaude.
+- Conta 2, 3...: <pasta do MiniClaude>/contas/<n>, com login próprio, só do MiniClaude.
 O MiniClaude só lê o login dessas pastas; nunca copia nem mostra o token.
 """
 from __future__ import annotations
@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -110,5 +111,22 @@ def start_login(profile: Profile, which=shutil.which, popen=subprocess.Popen, en
     env = dict(os.environ if environ is None else environ)
     if profile.id != DEFAULT_ID:
         env["CLAUDE_CONFIG_DIR"] = str(profile.claude_dir)
-    popen([exe, "auth", "login"], creationflags=CREATE_NEW_CONSOLE, env=env)
+    if sys.platform == "win32":
+        popen([exe, "auth", "login"], creationflags=CREATE_NEW_CONSOLE, env=env)
+    else:
+        popen([*terminal_prefix(which), exe, "auth", "login"], env=env, start_new_session=True)
     return True
+
+
+# terminais comuns do Linux e como mandar rodar um comando neles
+_TERMINALS = (("x-terminal-emulator", "-e"), ("gnome-terminal", "--"), ("konsole", "-e"),
+              ("xfce4-terminal", "-x"), ("kitty", ""), ("alacritty", "-e"), ("xterm", "-e"))
+
+
+def terminal_prefix(which=shutil.which) -> list[str]:
+    """Abre um terminal novo no Linux (o login precisa mostrar o link e esperar a pessoa)."""
+    for name, flag in _TERMINALS:
+        exe = which(name)
+        if exe:
+            return [exe, flag] if flag else [exe]
+    return []

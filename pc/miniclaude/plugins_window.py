@@ -114,7 +114,7 @@ def show(cfg: dict, on_change: Callable[[], None]) -> None:
     def open_cs2_dir():
         d = plugins.cs2_cfg_dir(cfg)
         if d is not None:
-            os.startfile(d)
+            paths.open_path(d)
 
     def card(p: plugins.PluginInfo):
         installed, status = plugins.status(cfg, p.id)

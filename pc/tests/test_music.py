@@ -219,3 +219,18 @@ def test_host_without_winrt_does_not_crash():
     assert host.messages(0.0, heartbeat=True) == []
     host.on_device({"t": "media", "a": "toggle"})  # não explode
     host.stop()
+
+
+def test_mpris_track_from_properties():
+    from miniclaude.plugins.music import mpris_track
+    props = {"PlaybackStatus": "Playing", "Position": 30_000_000,
+             "Metadata": {"xesam:title": ("s", "Song"), "xesam:artist": ("as", ["A", "B"]),
+                          "mpris:length": ("x", 200_000_000)}}
+    t = mpris_track("spotify", props)
+    assert (t.app, t.title, t.artist, t.playing, t.pos_s, t.dur_s) == \
+        ("spotify", "Song", "A, B", True, 30.0, 200.0)
+
+
+def test_mpris_track_without_title_is_none():
+    from miniclaude.plugins.music import mpris_track
+    assert mpris_track("vlc", {"PlaybackStatus": "Stopped", "Metadata": {}}) is None

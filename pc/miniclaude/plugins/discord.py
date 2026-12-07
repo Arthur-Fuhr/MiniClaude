@@ -1,6 +1,7 @@
 """Plugin Discord: canal de voz, quem está falando e mudo/surdo, pelo RPC oficial do Discord.
 
-Como funciona: o Discord aberto no PC tem um "cano" local (\\\\?\\pipe\\discord-ipc-0) onde
+Como funciona: o Discord aberto no PC tem um "cano" local (\\\\?\\pipe\\discord-ipc-0 no Windows,
+o socket $XDG_RUNTIME_DIR/discord-ipc-0 no Linux) onde
 programas do próprio PC conversam com ele. Pra ler a call e mudar o mudo, o Discord exige um
 app criado pela própria pessoa no Developer Portal (Client ID e Client Secret) e que ela
 autorize uma vez na janelinha que o Discord abre. Uso pessoal: o dono do app já é "testador",
@@ -283,6 +284,83 @@ class DiscordState:
             return changed
 
 
+def unix_socket_paths(environ=None) -> list[str]:
+    """Onde o Discord do Linux deixa o socket: normal, Flatpak, Snap e Vesktop."""
+    import os
+    environ = os.environ if environ is None else environ
+    bases = []
+    for var in ("XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"):
+        if environ.get(var) and environ[var] not in bases:
+            bases.append(environ[var])
+    bases.append("/tmp")
+    subdirs = ("", "app/com.discordapp.Discord", "app/com.discordapp.DiscordCanary",
+               "snap.discord", "snap.discord-canary", ".flatpak/dev.vencord.Vesktop/xdg-run")
+    return [str(Path(b, sd, f"discord-ipc-{i}")) for i in range(10) for b in bases for sd in subdirs]
+
+
+class UnixTransport:
+    """Socket local do Discord no Linux. recv() espera no máximo timeout s."""
+
+    def __init__(self, sock):
+        self._s = sock
+        self._buf = b""
+
+    @classmethod
+    def connect(cls, paths: list[str] | None = None) -> "UnixTransport":
+        import socket
+        last = None
+        for p in paths if paths is not None else unix_socket_paths():
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                s.connect(p)
+                return cls(s)
+            except OSError as e:
+                s.close()
+                last = e
+        raise ConnectionError(f"Discord não está aberto ({last})")
+
+    def send(self, op: int, obj: dict) -> None:
+        self._s.sendall(encode_frame(op, obj))
+
+    def _fill(self, n: int, end: float) -> bool:
+        import select
+        while len(self._buf) < n:
+            left = end - time.monotonic()
+            if left <= 0:
+                return False
+            r, _, _ = select.select([self._s], [], [], left)
+            if not r:
+                return False
+            chunk = self._s.recv(65536)
+            if not chunk:
+                raise ConnectionError("o Discord fechou a conexão")
+            self._buf += chunk
+        return True
+
+    def recv(self, timeout: float) -> tuple[int, dict] | None:
+        end = time.monotonic() + timeout
+        if not self._fill(8, end):
+            return None
+        op, n = struct.unpack("<II", self._buf[:8])
+        # o cabeçalho chegou: o resto vem logo, espera sem o limite curto
+        self._fill(8 + n, time.monotonic() + CALL_TIMEOUT_S)
+        if len(self._buf) < 8 + n:
+            raise ConnectionError("o Discord mandou uma mensagem pela metade")
+        body, self._buf = self._buf[8:8 + n], self._buf[8 + n:]
+        return op, json.loads(body)
+
+    def close(self) -> None:
+        try:
+            self._s.close()
+        except OSError:
+            pass
+
+
+def default_connect():
+    import sys
+    return (PipeTransport if sys.platform == "win32" else UnixTransport).connect()
+
+
 # ---------- cliente RPC ----------
 
 class DiscordClient:
@@ -293,7 +371,7 @@ class DiscordClient:
     """
 
     def __init__(self, state: DiscordState, creds: Callable[[], tuple[str, str]],
-                 tokens: TokenStore | None = None, connect=PipeTransport.connect,
+                 tokens: TokenStore | None = None, connect=default_connect,
                  http_post=_http_post, wall=time.time):
         self.state = state
         self.creds = creds

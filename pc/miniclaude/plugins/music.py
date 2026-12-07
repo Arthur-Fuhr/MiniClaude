@@ -1,7 +1,8 @@
 """Plugin Música: mostra no aparelho o que está tocando no PC e obedece pausa / próxima / anterior.
 
-Usa os controles de mídia do próprio Windows (os mesmos das teclas de mídia e do quadrinho de
-volume), então funciona com o Spotify do PC sem login e sem chave da API do Spotify. Se o
+Usa os controles de mídia do próprio sistema (os mesmos das teclas de mídia): no Windows o
+GlobalSystemMediaTransportControls, no Linux o MPRIS (D-Bus). Funciona com o Spotify do PC sem
+login e sem chave da API do Spotify. Se o
 Spotify não estiver aberto, mostra o que estiver tocando (navegador, VLC...).
 """
 from __future__ import annotations
@@ -44,13 +45,13 @@ def ascii_text(s, n: int = 200) -> str:
 
 @dataclass
 class Track:
-    app: str          # quem está tocando (id do app no Windows, ex.: "Spotify.exe")
+    app: str          # quem está tocando (id do app: "Spotify.exe" no Windows, "spotify" no Linux)
     title: str
     artist: str
     playing: bool
     pos_s: float      # posição na hora da leitura
     dur_s: float      # 0 = o app não diz
-    ref: object = field(default=None, compare=False, repr=False)  # sessão do Windows
+    ref: object = field(default=None, compare=False, repr=False)  # sessão do Windows ou nome MPRIS
 
 
 def _is_spotify(t: Track) -> bool:
@@ -227,3 +228,76 @@ class WindowsMedia:
         fn = {"toggle": s.try_toggle_play_pause_async, "next": s.try_skip_next_async,
               "prev": s.try_skip_previous_async}[action]
         return bool(self._run(fn()))
+
+
+class MprisMedia:
+    """Linux: players que falam MPRIS no D-Bus da sessão (Spotify, Firefox, Chrome, VLC...)."""
+
+    PREFIX = "org.mpris.MediaPlayer2."
+    PATH = "/org/mpris/MediaPlayer2"
+    PLAYER = "org.mpris.MediaPlayer2.Player"
+
+    def __init__(self, conn=None):
+        if conn is None:
+            from jeepney.io.blocking import open_dbus_connection
+            conn = open_dbus_connection("SESSION")
+        self._conn = conn
+
+    def _call(self, dest: str, path: str, iface: str, method: str, sig: str | None = None,
+              body: tuple = ()):
+        from jeepney import DBusAddress, new_method_call
+        from jeepney.low_level import MessageType
+        msg = new_method_call(DBusAddress(path, bus_name=dest, interface=iface), method, sig, body)
+        reply = self._conn.send_and_get_reply(msg, timeout=1.0)
+        if reply.header.message_type == MessageType.error:
+            raise RuntimeError(f"{method}: {reply.body}")
+        return reply.body
+
+    def _names(self) -> list[str]:
+        (names,) = self._call("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                              "org.freedesktop.DBus", "ListNames")
+        return sorted(n for n in names if n.startswith(self.PREFIX))
+
+    def read(self) -> list[Track]:
+        out = []
+        for name in self._names():
+            try:
+                (props,) = self._call(name, self.PATH, "org.freedesktop.DBus.Properties",
+                                      "GetAll", "s", (self.PLAYER,))
+            except Exception:
+                continue
+            props = {k: v[1] for k, v in props.items()}  # variantes: (assinatura, valor)
+            track = mpris_track(name[len(self.PREFIX):], props)
+            if track is not None:
+                track.ref = name
+                out.append(track)
+        return out
+
+    def command(self, track: Track, action: str) -> bool:
+        method = {"toggle": "PlayPause", "next": "Next", "prev": "Previous"}[action]
+        self._call(track.ref, self.PATH, self.PLAYER, method)
+        return True
+
+
+def mpris_track(app: str, props: dict) -> Track | None:
+    """Uma faixa a partir das propriedades MPRIS (Metadata, PlaybackStatus, Position)."""
+    meta = {k: v[1] if isinstance(v, tuple) else v
+            for k, v in (props.get("Metadata") or {}).items()}
+    title = meta.get("xesam:title") or ""
+    if not title:
+        return None
+    artist = meta.get("xesam:artist") or meta.get("xesam:albumArtist") or ""
+    if isinstance(artist, (list, tuple)):
+        artist = ", ".join(str(a) for a in artist)
+    dur = (meta.get("mpris:length") or 0) / 1e6
+    pos = (props.get("Position") or 0) / 1e6
+    if dur > 0:
+        pos = min(pos, dur)
+    return Track(app=app, title=str(title), artist=str(artist),
+                 playing=props.get("PlaybackStatus") == "Playing",
+                 pos_s=max(0.0, pos), dur_s=max(0.0, dur))
+
+
+def default_backend():
+    import sys
+    return WindowsMedia() if sys.platform == "win32" else MprisMedia()

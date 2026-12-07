@@ -13,6 +13,8 @@ log = logging.getLogger(__name__)
 def launch_command() -> str:
     if getattr(sys, "frozen", False):
         return f'"{sys.executable}"'
+    if sys.platform != "win32":
+        return f'"{sys.executable}" -m miniclaude tray'
     pyw = Path(sys.executable).with_name("pythonw.exe")
     return f'"{pyw}" -m miniclaude tray'
 

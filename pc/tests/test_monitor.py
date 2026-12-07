@@ -174,3 +174,14 @@ def test_host_sends_monitor_when_device_opens_app():
         assert host._monitor is None
     finally:
         host.stop()
+
+
+def test_sensors_cpu_temp_intel_amd_and_fallback():
+    from types import SimpleNamespace as S
+    intel = {"coretemp": [S(label="Core 0", current=50.0), S(label="Package id 0", current=58.4)]}
+    assert mon.sensors_cpu_temp(intel) == 58
+    amd = {"k10temp": [S(label="Tccd1", current=60.0), S(label="Tctl", current=66.6)]}
+    assert mon.sensors_cpu_temp(amd) == 67
+    other = {"acpitz": [S(label="", current=41.0), S(label="", current=45.0)]}
+    assert mon.sensors_cpu_temp(other) == 45
+    assert mon.sensors_cpu_temp({"nvme": [S(label="Composite", current=40.0)]}) is None

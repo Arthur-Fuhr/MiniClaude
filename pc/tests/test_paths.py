@@ -1,3 +1,7 @@
+import sys
+
+import pytest
+
 from miniclaude import paths
 from miniclaude.config import load_config, save_config
 
@@ -11,9 +15,17 @@ def test_app_dir_respects_env_and_is_created(tmp_path, monkeypatch):
     assert paths.log_path() == home / "miniclaude.log"
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows")
 def test_app_dir_defaults_to_appdata(tmp_path, monkeypatch):
     monkeypatch.delenv("MINICLAUDE_HOME", raising=False)
     monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert paths.app_dir() == tmp_path / "MiniClaude"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux")
+def test_app_dir_defaults_to_xdg_config(tmp_path, monkeypatch):
+    monkeypatch.delenv("MINICLAUDE_HOME", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     assert paths.app_dir() == tmp_path / "MiniClaude"
 
 

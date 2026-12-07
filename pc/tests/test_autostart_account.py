@@ -1,5 +1,6 @@
 import json
-import winreg
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -9,7 +10,14 @@ TEST_KEY = r"Software\MiniClaudeTest\Run"
 
 
 @pytest.fixture
-def key():
+def key(tmp_path, monkeypatch):
+    if sys.platform != "win32":
+        # Linux: a "chave" é o arquivo .desktop
+        path = tmp_path / "autostart" / "miniclaude.desktop"
+        monkeypatch.setattr(autostart, "desktop_file", lambda: path)
+        yield str(path)
+        return
+    import winreg
     yield TEST_KEY
     for k in (TEST_KEY, r"Software\MiniClaudeTest"):
         try:
@@ -18,12 +26,24 @@ def key():
             pass
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="registro do Windows")
 def test_autostart_enable_disable(key):
     assert autostart.is_enabled(key=key) is False
     autostart.enable('"C:/A/MiniClaude.exe"', key=key)
     assert autostart.is_enabled(key=key) is True
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
         assert winreg.QueryValueEx(k, "MiniClaude")[0] == '"C:/A/MiniClaude.exe"'
+    autostart.disable(key=key)
+    assert autostart.is_enabled(key=key) is False
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="arquivo .desktop do Linux")
+def test_autostart_desktop_file(key):
+    assert autostart.is_enabled(key=key) is False
+    autostart.enable("/opt/mc/miniclaude tray", key=key)
+    assert autostart.is_enabled(key=key) is True
+    text = Path(key).read_text(encoding="utf-8")
+    assert "Exec=/opt/mc/miniclaude tray" in text
     autostart.disable(key=key)
     assert autostart.is_enabled(key=key) is False
 
@@ -53,8 +73,9 @@ def test_start_login_runs_claude_auth_login(tmp_path):
     ok = account.start_login(prof, which=lambda n: "C:/npm/claude.cmd",
                              popen=lambda args, **k: calls.append((args, k)))
     assert ok is True
-    assert calls[0][0] == ["C:/npm/claude.cmd", "auth", "login"]
-    assert "creationflags" in calls[0][1]
+    assert calls[0][0][-3:] == ["C:/npm/claude.cmd", "auth", "login"]
+    if sys.platform == "win32":
+        assert "creationflags" in calls[0][1]
 
 
 def test_install_and_uninstall_actions(tmp_path, monkeypatch, key):

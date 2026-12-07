@@ -15,12 +15,27 @@ GSI_PORT = 47778
 CFG_SUBDIR = Path("steamapps", "common", "Counter-Strike Global Offensive", "game", "csgo", "cfg")
 
 
+LINUX_STEAM_DIRS = (Path(".steam", "steam"), Path(".local", "share", "Steam"),
+                    Path(".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
+                    Path("snap", "steam", "common", ".local", "share", "Steam"))
+
+
+def linux_steam_path(home: Path | None = None) -> Path | None:
+    """Pasta da Steam no Linux: normal, Flatpak ou Snap (None se não tiver Steam)."""
+    home = Path.home() if home is None else Path(home)
+    for rel in LINUX_STEAM_DIRS:
+        p = home / rel
+        if (p / "steamapps").is_dir():
+            return p.resolve()
+    return None
+
+
 def steam_path() -> Path | None:
-    """Pasta da Steam pelo registro do Windows (None se não tiver Steam)."""
+    """Pasta da Steam pelo registro do Windows ou pelas pastas do Linux (None se não tiver)."""
     try:
         import winreg
     except ImportError:
-        return None
+        return linux_steam_path()
     for root, key, name in ((winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
                             (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam",
                              "InstallPath")):

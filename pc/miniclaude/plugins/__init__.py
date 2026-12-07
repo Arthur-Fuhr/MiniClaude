@@ -41,7 +41,7 @@ CS2 = PluginInfo("cs2", "CS2 (Counter-Strike 2)",
 MUSIC = PluginInfo("music", "Música (Spotify)",
                    "Mostra a música que está tocando no Spotify (ou no que estiver tocando no PC) "
                    "e controla pelo botão: 1 clique pausa, 2 pulam, 3 voltam. Usa os controles de "
-                   "mídia do próprio Windows: sem login e sem senha do Spotify.", optional=True)
+                   "mídia do próprio sistema: sem login e sem senha do Spotify.", optional=True)
 DISCORD = PluginInfo("discord", "Discord",
                      "Canal de voz, quem está falando e mudo/surdo no botão (1 clique = mudo, "
                      "2 cliques = surdo; LED vermelho com o mudo ligado). Usa o RPC oficial do "
@@ -245,7 +245,7 @@ class PluginHost:
         self.gsi_port = gsi_port
         self._cs2_state = None
         self._cs2_server = None
-        # music_backend: cria quem lê o Windows (testes passam um falso)
+        # music_backend: cria quem lê o sistema (testes passam um falso)
         self._music_backend = music_backend
         self._music_poll_s = music_poll_s
         self._music = None  # MusicWatcher rodando
@@ -286,11 +286,11 @@ class PluginHost:
             self._stop_monitor()
 
     def _start_music(self) -> None:
-        from .music import POLL_S, MusicState, MusicWatcher, WindowsMedia
+        from .music import POLL_S, MusicState, MusicWatcher, default_backend
         try:
-            backend = (self._music_backend or WindowsMedia)()
+            backend = (self._music_backend or default_backend)()
         except Exception:
-            log.exception("Música: não consegui usar os controles de mídia do Windows")
+            log.exception("Música: não consegui usar os controles de mídia do sistema")
             return
         w = MusicWatcher(backend, MusicState(self._changed), clock=self.clock,
                          poll_s=self._music_poll_s or POLL_S)

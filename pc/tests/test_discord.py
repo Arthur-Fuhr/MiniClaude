@@ -1,5 +1,6 @@
 import json
 import struct
+import sys
 
 import pytest
 
@@ -409,3 +410,32 @@ def test_daemon_passes_device_command_to_plugins():
     link.incoming = [b'{"t":"dc","a":"mute"}\n']
     d.tick(0)
     assert got == [{"t": "dc", "a": "mute"}]
+
+
+def test_unix_socket_paths_include_runtime_dir_and_flatpak():
+    from miniclaude.plugins.discord import unix_socket_paths
+    ps = unix_socket_paths({"XDG_RUNTIME_DIR": "/run/user/1000"})
+    assert ps[0] == "/run/user/1000/discord-ipc-0"
+    assert "/run/user/1000/app/com.discordapp.Discord/discord-ipc-0" in ps
+    assert "/tmp/discord-ipc-9" in ps
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="socket unix")
+def test_unix_transport_frames_and_timeout():
+    import socket
+    from miniclaude.plugins.discord import UnixTransport, encode_frame
+    a, b = socket.socketpair()
+    t = UnixTransport(a)
+    assert t.recv(0.05) is None
+    frame = encode_frame(1, {"cmd": "X"})
+    b.sendall(frame[:5])
+    assert t.recv(0.05) is None          # cabeçalho pela metade: espera mais
+    b.sendall(frame[5:] + encode_frame(1, {"cmd": "Y"}))
+    assert t.recv(1) == (1, {"cmd": "X"})
+    assert t.recv(1) == (1, {"cmd": "Y"})
+    t.send(0, {"v": 1})
+    assert b.recv(100) == encode_frame(0, {"v": 1})
+    b.close()
+    with pytest.raises(ConnectionError):
+        t.recv(1)
+    t.close()

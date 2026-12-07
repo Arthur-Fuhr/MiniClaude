@@ -7,6 +7,7 @@ De onde vem cada número (tudo sem administrador):
   - Temperatura da CPU: o Windows não dá sem administrador (a "zona térmica" do WMI é um
     número fixo da placa-mãe, não a CPU). Se o LibreHardwareMonitor estiver aberto com o
     servidor web ligado (Options → Remote Web Server, porta 8085), ela vem de lá.
+    No Linux vem dos sensores do kernel (coretemp / k10temp), pelo psutil.
   - FPS: não. Só existe por jogo (PresentMon/RTSS) e o CS2 não manda pela integração.
 
 Só manda com o app aberto no aparelho: ele avisa {"t":"mon","on":1} ao abrir e a cada
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 import threading
 import time
 import urllib.request
@@ -109,6 +111,36 @@ class LhmCpuTemp:
             return None
 
 
+def sensors_cpu_temp(temps: dict) -> int | None:
+    """Temperatura da CPU no psutil.sensors_temperatures() do Linux: "Package id 0" (Intel,
+    coretemp), "Tctl"/"Tdie" (AMD, k10temp) ou o núcleo mais quente."""
+    for chip, want in (("coretemp", ("Package id 0",)), ("k10temp", ("Tctl", "Tdie")),
+                       ("zenpower", ("Tctl", "Tdie"))):
+        for s in temps.get(chip, []):
+            if s.label in want:
+                return round(s.current)
+    for chip in ("coretemp", "k10temp", "zenpower", "cpu_thermal", "acpitz"):
+        vals = [s.current for s in temps.get(chip, []) if s.current]
+        if vals:
+            return round(max(vals))
+    return None
+
+
+class SensorsCpuTemp:
+    """Linux: sensores do kernel (hwmon) pelo psutil. Sem sensor: None."""
+
+    def __init__(self, psutil_mod=None):
+        if psutil_mod is None:
+            import psutil as psutil_mod
+        self.ps = psutil_mod
+
+    def __call__(self) -> int | None:
+        try:
+            return sensors_cpu_temp(self.ps.sensors_temperatures())
+        except Exception:
+            return None
+
+
 class NvidiaGpu:
     """GPU NVIDIA pelo NVML (vem com o driver). Sem NVIDIA: devolve {} sempre."""
 
@@ -165,7 +197,9 @@ class Monitor:
             import psutil as psutil_mod
         self.ps = psutil_mod
         self.gpu = gpu if gpu is not None else NvidiaGpu()
-        self.cpu_temp = cpu_temp if cpu_temp is not None else LhmCpuTemp()
+        if cpu_temp is None:
+            cpu_temp = LhmCpuTemp() if sys.platform == "win32" else SensorsCpuTemp(self.ps)
+        self.cpu_temp = cpu_temp
         self.period = period
         self._lock = threading.Lock()
         self._seen: float | None = None   # último "on":1 do aparelho

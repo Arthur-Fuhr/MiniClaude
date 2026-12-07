@@ -14,7 +14,9 @@ PORT = 47777
 class _ExclusiveServer(ThreadingHTTPServer):
     # No Windows, SO_REUSEADDR deixa outro processo usar a mesma porta: aí dois daemons
     # brigariam pelo aparelho. Bind exclusivo garante "já está rodando".
-    allow_reuse_address = False
+    # No Linux é o contrário: SO_REUSEADDR só reaproveita a porta em TIME_WAIT (reabrir logo
+    # depois de fechar) e nunca deixa dois processos escutando nela.
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
 
     def server_bind(self):
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):

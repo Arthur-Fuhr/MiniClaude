@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import threading
 import time
 from pathlib import Path
@@ -13,6 +14,7 @@ from .config import load_config, save_config
 
 log = logging.getLogger(__name__)
 CLAUDE_DIR = Path.home() / ".claude"
+AUTOSTART_LABEL = "Iniciar com o Windows" if sys.platform == "win32" else "Iniciar com o sistema"
 
 
 def _already_running_message() -> None:
@@ -202,9 +204,9 @@ def run_tray() -> int:
                          else "Conectar conta do Claude…", toggle_account),
         pystray.MenuItem("Trocar conta", pystray.Menu(account_items)),
         pystray.MenuItem("Apps…", open_apps),
-        pystray.MenuItem("Iniciar com o Windows", toggle_autostart,
+        pystray.MenuItem(AUTOSTART_LABEL, toggle_autostart,
                          checked=lambda i: autostart.is_enabled()),
-        pystray.MenuItem("Abrir log", lambda icon, item: os.startfile(paths.log_path())),
+        pystray.MenuItem("Abrir log", lambda icon, item: paths.open_path(paths.log_path())),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Sair", quit_app),
     )

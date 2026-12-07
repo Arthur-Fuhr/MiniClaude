@@ -79,3 +79,10 @@ def test_remove_cfg_only_removes_ours(tmp_path):
     assert not (tmp_path / CFG_NAME).exists()
     assert other.exists()
     assert remove_cfg(tmp_path) is False
+
+
+def test_linux_steam_path_finds_flatpak(tmp_path):
+    assert cs2_paths.linux_steam_path(tmp_path) is None
+    steam = tmp_path / ".var/app/com.valvesoftware.Steam/.local/share/Steam"
+    (steam / "steamapps").mkdir(parents=True)
+    assert cs2_paths.linux_steam_path(tmp_path) == steam.resolve()

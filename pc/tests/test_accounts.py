@@ -81,7 +81,7 @@ def test_start_login_for_extra_profile_sets_config_dir(tmp_path):
                              popen=lambda args, **k: calls.append((args, k)), environ={"PATH": "x"})
     assert ok is True
     args, kw = calls[0]
-    assert args == ["C:/npm/claude.cmd", "auth", "login"]
+    assert args[-3:] == ["C:/npm/claude.cmd", "auth", "login"]
     assert kw["env"]["CLAUDE_CONFIG_DIR"] == str(p.claude_dir)
     assert kw["env"]["PATH"] == "x"
 
