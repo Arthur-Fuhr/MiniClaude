@@ -47,9 +47,15 @@ Configuração e log ficam em `~/.config/MiniClaude`. Para remover: `bash packag
 
 ### Lançar uma versão
 
-1. Mude o `VERSION` (ex.: `0.6.0`) e o `__version__` em `pc/miniclaude/__init__.py` (um teste confere que são iguais).
-2. Commit, depois `git tag v0.6.0 && git push origin main v0.6.0`.
-3. O GitHub Actions (`.github/workflows/release.yml`) testa, compila o firmware, monta o pacote Linux e o instalador do Windows e publica a release.
+Guia completo: [docs/releases.md](docs/releases.md). Resumo:
+
+```bash
+cd ~/Documentos/GitHub/MiniClaude
+echo 0.6.0 > VERSION   # e o mesmo número em pc/miniclaude/__init__.py
+git commit -am "chore: versao 0.6.0"
+git tag v0.6.0
+git push origin main v0.6.0
+```
 
 ### Pelo terminal (desenvolvimento)
 
