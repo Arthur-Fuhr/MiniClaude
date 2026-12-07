@@ -31,6 +31,7 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
         a.kind = !strcmp(kind, "waiting") ? 'w' : 'd';
         copy_str(a.proj, sizeof a.proj, doc["proj"] | "?");
         copy_str(a.sid, sizeof a.sid, doc["sid"] | "");
+        a.at_ms = now_ms;
         for (uint8_t i = 0; i < qlen; i++) {
             if (!strcmp(queue[i].sid, a.sid)) { remove_at(i); break; }
         }
@@ -188,6 +189,15 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
     }
     last_msg_ms = now_ms;
     return true;
+}
+
+uint8_t DeviceState::expire_alerts(uint32_t now_ms) {
+    uint8_t n = 0;
+    while (qlen && now_ms - queue[0].at_ms >= ALERT_MAX_MS) {
+        remove_at(0);
+        n++;
+    }
+    return n;
 }
 
 void DeviceState::ack() {

@@ -12,11 +12,13 @@ struct Alert {
     char kind;      // 'd' = pronto, 'w' = esperando você
     char proj[25];
     char sid[9];
+    uint32_t at_ms; // quando chegou (some sozinho depois de ALERT_MAX_MS)
 };
 
 // Estado mais recente recebido do PC (protocolo em docs/superpowers/specs).
 struct DeviceState {
     static constexpr uint8_t MAX_ALERTS = 4;
+    static constexpr uint32_t ALERT_MAX_MS = 30000;  // "pronto"/"esperando" somem em 30 s
 
     int16_t h5 = -1, wk = -1;   // -1 = desconhecido
     uint64_t tok = 0;
@@ -111,6 +113,9 @@ struct DeviceState {
 
     bool apply(const char* json_line, uint32_t now_ms);
     void ack();
+    // Tira da fila os alertas mais velhos que ALERT_MAX_MS. Devolve quantos tirou (o main
+    // avisa o PC com um "ack" pra cada, igual ao clique).
+    uint8_t expire_alerts(uint32_t now_ms);
     const Alert* current() const;
 
 private:

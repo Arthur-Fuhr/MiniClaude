@@ -1226,8 +1226,21 @@ void test_weather_message() {
     TEST_ASSERT_TRUE(s.apps_on & APP_BIT_WEATHER);
 }
 
+void test_alerts_expire_after_30s() {
+    DeviceState s;
+    s.apply("{\"t\":\"alert\",\"kind\":\"done\",\"proj\":\"a\",\"sid\":\"s1\"}", 1000);
+    s.apply("{\"t\":\"alert\",\"kind\":\"waiting\",\"proj\":\"b\",\"sid\":\"s2\"}", 11000);
+    TEST_ASSERT_EQUAL(0, s.expire_alerts(1000 + DeviceState::ALERT_MAX_MS - 1));
+    TEST_ASSERT_EQUAL(1, s.expire_alerts(1000 + DeviceState::ALERT_MAX_MS));
+    TEST_ASSERT_EQUAL(1, s.qlen);
+    TEST_ASSERT_EQUAL_STRING("s2", s.current()->sid);
+    TEST_ASSERT_EQUAL(1, s.expire_alerts(11000 + DeviceState::ALERT_MAX_MS));
+    TEST_ASSERT_NULL(s.current());
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_alerts_expire_after_30s);
     RUN_TEST(test_weather_message);
     RUN_TEST(test_ask_message_items);
     RUN_TEST(test_perm_message_show_and_end);

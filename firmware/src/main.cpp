@@ -231,6 +231,9 @@ void loop() {
         }
     }
 
+    // Alertas do Claude somem sozinhos em 30 s (para de piscar o LED); o PC esquece também
+    for (uint8_t k = state.expire_alerts(now); k; k--) Serial.println("{\"t\":\"ack\"}");
+
     // "Pronto some": tira o alerta "pronto" da frente depois do tempo escolhido
     // (conta a partir de quando o alerta aparece no app Claude, não de quando chegou)
     if (alert_here && done_timeout.due(state, now, claude_done_timeout_ms())) {

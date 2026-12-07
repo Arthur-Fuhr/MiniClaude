@@ -6,7 +6,7 @@ aparelho (o daemon devolve em até 25 s) e, se houver, escreve a decisão no std
 """
 import sys
 
-PERMISSION_WAIT_S = 115  # o daemon responde antes (permissão 25 s, cada pergunta 90 s)
+PERMISSION_WAIT_S = 115  # o daemon responde antes (permissão 25 s, cada pergunta 30 s)
 
 
 def _post(port: int, path: str, body: bytes, timeout: float):

@@ -18,7 +18,7 @@ from .protocol import ask_msg, perm_msg
 log = logging.getLogger(__name__)
 
 WAIT_S = 25          # quanto um pedido de permissão espera o botão
-ASK_WAIT_S = 90      # quanto cada pergunta de múltipla escolha espera (o gancho espera até 120 s)
+ASK_WAIT_S = 30      # quanto cada pergunta de múltipla escolha espera (o gancho espera até 120 s)
 QUESTION_MAX = 60
 OPT_MAX = 20
 MAX_OPTS = 4
