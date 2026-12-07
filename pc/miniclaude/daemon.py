@@ -171,6 +171,11 @@ class Daemon:
             self.sessions.on_event(ev, self.wall())
             if ev.get("hook_event_name") == "UserPromptSubmit":
                 self.activity.forget(ev.get("transcript_path"))
+            if self.plugins is not None:
+                try:
+                    self.plugins.on_hook_event(ev)  # ex.: luz do Claude no Home Assistant
+                except Exception:
+                    log.exception("erro no plugin com o evento do Claude")
             msgs = handle_hook_event(ev)
             for m in msgs:
                 self._track(m)

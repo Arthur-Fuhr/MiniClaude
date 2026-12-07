@@ -116,6 +116,13 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
 - A cidade é descoberta pelo IP (ipinfo.io, com ipwho.is de reserva) e o tempo vem do Open-Meteo, grátis e sem cadastro, atualizado a cada 10 min.
 - **Segurar** volta pro menu.
 
+### App Casa (opcional, Home Assistant)
+
+- Luzes, tomadas, ventiladores, cenas, scripts e sensores de temperatura/umidade do seu Home Assistant, numa lista.
+- **Clique** passa pro próximo; **segurar** liga/desliga ou roda a cena. O último item é "Voltar".
+- **Luz do Claude** (opcional): uma luz fica azul com o Claude trabalhando, verde quando termina e laranja quando espera você.
+- Configure em Apps… → Casa → Configurar…: endereço do HA e um token de acesso de longa duração (perfil → Segurança). Dá pra escolher quais aparelhos aparecem; em branco, ele escolhe sozinho.
+
 ### App Claude
 
 - Telas USO → SESSOES → AGORA → RITMO. **Clique** troca de tela; **segurar** volta pro menu.

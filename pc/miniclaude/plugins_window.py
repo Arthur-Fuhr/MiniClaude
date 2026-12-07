@@ -190,6 +190,50 @@ def show(cfg: dict, on_change: Callable[[], None]) -> None:
                   ).pack(anchor="e", pady=(8, 0))
         win.grab_set()
 
+    def ha_setup():
+        """Endereço e token do Home Assistant (+ quais aparelhos e a luz do Claude, opcionais)."""
+        win = tk.Toplevel(root)
+        win.title("Configurar a Casa (Home Assistant)")
+        win.resizable(False, False)
+        win.transient(root)
+        f = tk.Frame(win, padx=20, pady=16)
+        f.pack(fill="both")
+        steps = ("1. Endereço do seu Home Assistant, como você abre no navegador "
+                 "(ex.: http://homeassistant.local:8123).\n"
+                 "2. No Home Assistant: clique no seu nome (canto de baixo) → Segurança → "
+                 "Tokens de acesso de longa duração → Criar token. Nome: MiniClaude. Copie.\n"
+                 "3. Opcional: quais aparelhos mostrar (entity_id separados por vírgula). Em "
+                 "branco, ele mostra luzes, tomadas, cenas e sensores de temperatura.\n"
+                 "4. Opcional: a luz que muda de cor com o Claude (ex.: light.escritorio).\n\n"
+                 "O token fica só neste PC, nunca vai pro aparelho.")
+        tk.Label(f, text=steps, wraplength=460, justify="left", font=FONT).pack(anchor="w")
+        fields = {}
+        for key, label, secret in (("ha_url", "Endereço", False), ("ha_token", "Token", True),
+                                   ("ha_entities", "Aparelhos (opcional)", False),
+                                   ("ha_claude_light", "Luz do Claude (opcional)", False)):
+            tk.Label(f, text=label, font=FONT_BOLD).pack(anchor="w", pady=(8, 0))
+            e = tk.Entry(f, width=56, show="•" if secret else "")
+            e.insert(0, cfg.get(key, ""))
+            e.pack(anchor="w")
+            fields[key] = e
+        err = tk.Label(f, text="", fg=RED, wraplength=460, justify="left", font=FONT)
+        err.pack(anchor="w", pady=(6, 0))
+
+        def save():
+            try:
+                text = plugins.set_ha_config(cfg, fields["ha_url"].get(), fields["ha_token"].get(),
+                                             fields["ha_entities"].get(),
+                                             fields["ha_claude_light"].get())
+            except plugins.PluginError as e:
+                err.config(text=str(e))
+                return
+            win.destroy()
+            act("homeassistant", lambda: text)
+
+        tk.Button(f, text="Guardar", width=11, default="active", command=save
+                  ).pack(anchor="e", pady=(8, 0))
+        win.grab_set()
+
     def open_cs2_dir():
         d = plugins.cs2_cfg_dir(cfg)
         if d is not None:
@@ -217,9 +261,9 @@ def show(cfg: dict, on_change: Callable[[], None]) -> None:
         buttons = tk.Frame(box)
         buttons.pack(anchor="e", pady=(8, 0))
         game_dir = plugins.cs2_cfg_dir(cfg) if p.id == "cs2" else None
-        if p.id in ("discord", "teams"):
-            tk.Button(buttons, text="Configurar…",
-                      command=discord_setup if p.id == "discord" else teams_setup
+        setups = {"discord": discord_setup, "teams": teams_setup, "homeassistant": ha_setup}
+        if p.id in setups:
+            tk.Button(buttons, text="Configurar…", command=setups[p.id]
                       ).pack(side="left", padx=(0, 8))
         if p.id == "cs2" and game_dir is None:
             tk.Button(buttons, text="Escolher pasta do CS2…", command=choose_cs2_dir

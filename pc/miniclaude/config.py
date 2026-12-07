@@ -9,10 +9,12 @@ from . import paths
 DEFAULTS = {"port": "", "account_connected": False, "account_asked": False, "active_account": "1",
             "plugins": [], "cs2_token": "", "cs2_dir": "",
             "discord_client_id": "", "discord_client_secret": "",
-            "teams_client_id": "", "teams_tenant": ""}
+            "teams_client_id": "", "teams_tenant": "",
+            "ha_url": "", "ha_token": "", "ha_entities": "", "ha_claude_light": ""}
 
 _STR_KEYS = ("port", "cs2_token", "cs2_dir", "discord_client_id", "discord_client_secret",
-             "teams_client_id", "teams_tenant")
+             "teams_client_id", "teams_tenant",
+             "ha_url", "ha_token", "ha_entities", "ha_claude_light")
 
 
 def load_config(path: Path | None = None) -> dict:

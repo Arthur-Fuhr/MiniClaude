@@ -6,6 +6,7 @@
 #include "discord.h"
 #include "teams.h"
 #include "weather.h"
+#include "home.h"
 #include "monitor.h"
 
 struct Alert {
@@ -69,6 +70,7 @@ struct DeviceState {
     PcMon mon;  // app Monitor do PC
     Teams tm;   // app Teams (mensagem "tm")
     Weather wx; // app Clima (mensagem "wx")
+    Home home;  // app Casa (mensagem "ha")
 
     // Pedido de permissão do Claude Code (mensagem "perm", ver pc/miniclaude/permission.py):
     // aparece por cima de tudo até o botão responder ou o tempo acabar.

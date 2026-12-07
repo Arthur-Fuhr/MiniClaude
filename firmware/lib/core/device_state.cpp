@@ -88,6 +88,7 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
             if (id && !strcmp(id, "monitor")) apps_on |= APP_BIT_MONITOR;
             if (id && !strcmp(id, "teams")) apps_on |= APP_BIT_TEAMS;
             if (id && !strcmp(id, "weather")) apps_on |= APP_BIT_WEATHER;
+            if (id && !strcmp(id, "homeassistant")) apps_on |= APP_BIT_HOME;
         }
     } else if (!strcmp(t, "cs2")) {
         auto ch = [&](const char* key, char def) {
@@ -159,6 +160,12 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
             ask.secs = (uint32_t)(s < 1 ? 1 : s > 300 ? 300 : s);
             ask.start_ms = now_ms;
             if (ask.nopt == 0) ask.active = false;
+        }
+    } else if (!strcmp(t, "ha")) {
+        home.begin(doc["st"] | "off", now_ms);
+        for (JsonArray it : doc["it"].as<JsonArray>()) {
+            const char* k = it[1] | "S";
+            home.add(it[0] | "?", k[0], it[2] | "", now_ms);
         }
     } else if (!strcmp(t, "wx")) {
         const char* ic = doc["ic"] | "N";

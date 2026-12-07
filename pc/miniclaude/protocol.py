@@ -108,6 +108,11 @@ def weather_msg(fields: dict) -> bytes:
     return _encode({"t": "wx", **fields})
 
 
+def ha_msg(fields: dict) -> bytes:
+    """Casa / Home Assistant (ver plugins/homeassistant.py): st e it [[nome, tipo, estado]]."""
+    return _encode({"t": "ha", **fields})
+
+
 def parse_device_line(line: bytes) -> dict | None:
     try:
         obj = json.loads(line.decode("utf-8").strip())

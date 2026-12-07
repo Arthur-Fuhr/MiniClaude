@@ -1238,8 +1238,31 @@ void test_alerts_expire_after_30s() {
     TEST_ASSERT_NULL(s.current());
 }
 
+void test_home_message_and_toggle() {
+    DeviceState s;
+    s.apply("{\"t\":\"ha\",\"st\":\"ok\",\"it\":[[\"Escritorio\",\"L\",\"on\"],"
+            "[\"Trabalhar\",\"C\",\"\"],[\"Sala\",\"T\",\"23.5C\"]]}", 1000);
+    Home& h = s.home;
+    TEST_ASSERT_EQUAL_CHAR('o', h.st);
+    TEST_ASSERT_EQUAL(3, h.n);
+    TEST_ASSERT_EQUAL_STRING("23.5C", h.items[2].state);
+    TEST_ASSERT_FALSE(h.toggle(2, 2000));               // sensor não aperta
+    TEST_ASSERT_TRUE(h.toggle(1, 2000));                // cena roda (estado fica vazio)
+    TEST_ASSERT_TRUE(h.toggle(0, 2000));
+    TEST_ASSERT_EQUAL_STRING("off", h.items[0].state);
+    // o PC manda o estado velho logo depois: continua mostrando o novo
+    s.apply("{\"t\":\"ha\",\"st\":\"ok\",\"it\":[[\"Escritorio\",\"L\",\"on\"]]}", 2500);
+    TEST_ASSERT_EQUAL_STRING("off", h.items[0].state);
+    s.apply("{\"t\":\"ha\",\"st\":\"ok\",\"it\":[[\"Escritorio\",\"L\",\"on\"]]}", 2000 + Home::HOLD_MS);
+    TEST_ASSERT_EQUAL_STRING("on", h.items[0].state);   // passou o tempo: vale o PC
+    s.apply("{\"t\":\"ha\",\"st\":\"auth\"}", 9000);
+    TEST_ASSERT_EQUAL_CHAR('a', h.st);
+    TEST_ASSERT_EQUAL(0, h.n);
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_home_message_and_toggle);
     RUN_TEST(test_alerts_expire_after_30s);
     RUN_TEST(test_weather_message);
     RUN_TEST(test_ask_message_items);

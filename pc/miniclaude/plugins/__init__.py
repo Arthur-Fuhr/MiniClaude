@@ -60,7 +60,12 @@ WEATHER = PluginInfo("weather", "Clima",
                      "Tempo agora, máxima e mínima do dia, chance de chuva e as próximas horas, "
                      "no app Clima e na tela de descanso. Usa o Open-Meteo (grátis, sem "
                      "cadastro) e acha sua cidade pelo IP.", optional=True)
-PLUGINS = [CLAUDE, CS2, MUSIC, DISCORD, MONITOR, TEAMS, WEATHER]
+HOME = PluginInfo("homeassistant", "Casa (Home Assistant)",
+                  "Luzes, tomadas, cenas e sensores do seu Home Assistant no app Casa: clique "
+                  "passa, segurar liga/desliga ou roda a cena. E uma luz que fica azul com o "
+                  "Claude trabalhando, verde quando termina e laranja quando espera você.",
+                  optional=True)
+PLUGINS = [CLAUDE, CS2, MUSIC, DISCORD, MONITOR, TEAMS, WEATHER, HOME]
 
 
 def find(pid: str) -> PluginInfo | None:
@@ -106,6 +111,13 @@ def status(cfg: dict, pid: str) -> tuple[bool, str]:
         return _discord_status(cfg)
     if pid == "teams":
         return _teams_status(cfg)
+    if pid == "homeassistant":
+        if not (cfg.get("ha_url") and cfg.get("ha_token")):
+            return False, ("Precisa do endereço do seu Home Assistant e de um token de acesso. "
+                           "Clique em Configurar… pra ver o passo a passo.")
+        if not is_installed(cfg, "homeassistant"):
+            return False, "Configurado. Clique em Instalar."
+        return True, "Ligado ✓  Abra o app Casa no aparelho."
     if pid == "weather":
         if is_installed(cfg, "weather"):
             return True, "Ligado ✓  A cidade vem do seu IP; o tempo atualiza a cada 10 min."
@@ -141,6 +153,9 @@ def install(cfg: dict, pid: str, cfg_dir: Path | None = None) -> str:
     p = find(pid)
     if p is None or not p.optional:
         return "Esse app já vem ligado."
+    if pid == "homeassistant" and not (cfg.get("ha_url") and cfg.get("ha_token")):
+        raise PluginError("Antes clique em Configurar… e cole o endereço e o token do seu "
+                          "Home Assistant.")
     if pid == "teams" and not cfg.get("teams_client_id"):
         raise PluginError("Antes clique em Configurar… e cole o Application (client) ID do "
                           "seu app no Azure.")
@@ -197,6 +212,22 @@ def set_discord_credentials(cfg: dict, client_id: str, secret: str) -> str:
     if changed:
         from .discord import TokenStore
         TokenStore().clear()  # autoriza de novo com o app novo
+    return "Guardado só neste PC."
+
+
+# ---------- Casa (Home Assistant) ----------
+
+def set_ha_config(cfg: dict, url: str, token: str, entities: str = "", light: str = "") -> str:
+    url, token = url.strip().rstrip("/"), token.strip()
+    if not url.startswith(("http://", "https://")):
+        raise PluginError("O endereço começa com http:// ou https:// "
+                          "(ex.: http://homeassistant.local:8123).")
+    if len(token) < 20:
+        raise PluginError("O token parece incompleto. Crie de novo no seu perfil do Home "
+                          "Assistant (Segurança → Tokens de acesso de longa duração).")
+    cfg["ha_url"], cfg["ha_token"] = url, token
+    cfg["ha_entities"] = ",".join(e.strip() for e in entities.split(",") if e.strip())
+    cfg["ha_claude_light"] = light.strip()
     return "Guardado só neste PC."
 
 
@@ -298,6 +329,7 @@ class PluginHost:
         self._discord = None
         self._teams = None
         self._weather = None
+        self._home = None
         self.clock = clock
         self.gsi_port = gsi_port
         self._cs2_state = None
@@ -350,6 +382,13 @@ class PluginHost:
         elif not want_wx and self._weather is not None:
             self._weather.stop()
             self._weather = None
+        want_ha = is_installed(self.cfg, "homeassistant")
+        if want_ha and self._home is None:
+            from .homeassistant import HAPlugin
+            self._home = HAPlugin(self.cfg, start_thread=self.start_threads)
+        elif not want_ha and self._home is not None:
+            self._home.stop()
+            self._home = None
         want_mon = is_installed(self.cfg, "monitor")
         if want_mon and self._monitor is None:
             self._start_monitor()
@@ -437,6 +476,9 @@ class PluginHost:
         if self._weather is not None:
             self._weather.stop()
             self._weather = None
+        if self._home is not None:
+            self._home.stop()
+            self._home = None
         self._stop_monitor()
         if self._cs2_server is not None:
             self._cs2_server.shutdown()
@@ -462,8 +504,15 @@ class PluginHost:
             a = msg.get("a")
             if a in ("mute", "deaf"):
                 self._discord.client.command(a)
+        elif msg.get("t") == "ha" and self._home is not None:
+            self._home.command(msg.get("a"))
         elif msg.get("t") == "tm" and self._teams is not None and msg.get("a") == "mute":
             self._teams.client.command("mute")
+
+    def on_hook_event(self, event: dict) -> None:
+        """Evento do Claude Code (pra luz do Claude no Home Assistant)."""
+        if self._home is not None:
+            self._home.on_hook_event(event)
 
     def apps_message(self) -> bytes:
         return apps_msg(enabled_ids(self.cfg))
@@ -490,6 +539,9 @@ class PluginHost:
         t = self._teams
         if t is not None and (t.state.take_changed() or heartbeat):
             out.append(t.state.message())
+        ha = self._home
+        if ha is not None and (ha.state.take_changed() or heartbeat):
+            out.append(ha.state.message())
         wx = self._weather
         if wx is not None and (wx.state.take_changed() or heartbeat):
             m = wx.state.message()

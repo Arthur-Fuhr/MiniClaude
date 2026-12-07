@@ -52,6 +52,7 @@ extern const App APP_DISCORD;
 extern const App APP_MONITOR;
 extern const App APP_TEAMS;
 extern const App APP_WEATHER;
+extern const App APP_HOME;
 extern const App APP_SETTINGS;
 
 // Todos os apps que existem, na ordem do menu. APP_BITS[i] = bit do app opcional (cs2.h),
@@ -59,7 +60,7 @@ extern const App APP_SETTINGS;
 extern const App* const APPS[];
 extern const uint8_t APP_BITS[];
 extern const uint8_t APP_COUNT;
-static constexpr uint8_t MAX_APPS = 8;
+static constexpr uint8_t MAX_APPS = 12;
 
 // Apps que aparecem agora (índices em APPS). apps_visible_update devolve true se mudou.
 bool apps_visible_update(uint8_t on_mask);
