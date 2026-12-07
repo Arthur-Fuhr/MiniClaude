@@ -93,6 +93,11 @@ def teams_msg(fields: dict) -> bytes:
     return _encode({"t": "tm", **fields})
 
 
+def perm_msg(fields: dict) -> bytes:
+    """Pedido de permissão do Claude Code (ver permission.py): id, tool, txt, s; ou id + end."""
+    return _encode({"t": "perm", **fields})
+
+
 def parse_device_line(line: bytes) -> dict | None:
     try:
         obj = json.loads(line.decode("utf-8").strip())

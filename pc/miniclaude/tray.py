@@ -46,7 +46,7 @@ def run_tray() -> int:
 
     daemon = build_daemon(cfg, CLAUDE_DIR, active().claude_dir)
     try:
-        start_hook_server(daemon.on_hook_event)
+        start_hook_server(daemon.on_hook_event, on_permission=daemon.permissions.ask)
     except OSError:
         log.error("porta ocupada: o MiniClaude já está aberto")
         _already_running_message()

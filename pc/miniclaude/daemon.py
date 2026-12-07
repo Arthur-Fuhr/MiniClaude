@@ -72,6 +72,9 @@ class Daemon:
         self._accts_sent: bytes | None = None
         # Plugins (apps opcionais, ex.: CS2): a bandeja liga um PluginHost aqui.
         self.plugins = None
+        # Aprovar pelo aparelho (gancho PermissionRequest): o servidor HTTP chama ask().
+        from .permission import PermissionBroker
+        self.permissions = PermissionBroker(connected=lambda: bool(getattr(self.link, "connected", False)))
 
     def status(self) -> dict:
         lim = self._limits
@@ -116,6 +119,8 @@ class Daemon:
                 self._alerts.pop(0)
             elif msg["t"] == "use_acct":
                 self._account_request(msg.get("id"))
+            elif msg["t"] == "perm":
+                self.permissions.on_device(msg)
             elif self.plugins is not None:
                 try:
                     self.plugins.on_device(msg)  # "media" (Musica), "dc" (Discord), "mon" (Monitor)
@@ -139,6 +144,9 @@ class Daemon:
                     self._waiting[sid] = self.wall()
                 else:
                     self._waiting.pop(sid, None)
+
+        for m in self.permissions.take_messages():
+            self.link.send(m)
 
         self._check_renew()
         if self._next_limits is None or now >= self._next_limits:
@@ -373,7 +381,7 @@ def main(argv=None) -> int:
     prof = find_profile(profiles(), cfg["active_account"])
     d = build_daemon(cfg, claude_dir, prof.claude_dir)
     try:
-        start_hook_server(d.on_hook_event)
+        start_hook_server(d.on_hook_event, on_permission=d.permissions.ask)
     except OSError:
         log.error("porta %d ocupada: o MiniClaude já está rodando?", PORT)
         return 1

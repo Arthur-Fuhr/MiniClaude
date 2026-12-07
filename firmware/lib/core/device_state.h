@@ -66,6 +66,21 @@ struct DeviceState {
     PcMon mon;  // app Monitor do PC
     Teams tm;   // app Teams (mensagem "tm")
 
+    // Pedido de permissão do Claude Code (mensagem "perm", ver pc/miniclaude/permission.py):
+    // aparece por cima de tudo até o botão responder ou o tempo acabar.
+    struct Perm {
+        bool active = false;
+        uint16_t id = 0;
+        char tool[17] = "";
+        char txt[61] = "";
+        uint32_t start_ms = 0;
+        uint32_t secs = 0;  // quanto o PC espera
+    };
+    Perm perm;
+    bool perm_active(uint32_t now_ms) const {
+        return perm.active && now_ms - perm.start_ms < perm.secs * 1000u;
+    }
+
     bool apply(const char* json_line, uint32_t now_ms);
     void ack();
     const Alert* current() const;

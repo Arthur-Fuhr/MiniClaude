@@ -6,7 +6,7 @@
 // Segurar não passa por aqui: quem usa chama reset() e trata o segurar como sempre.
 class MultiClick {
 public:
-    static constexpr uint32_t WINDOW_MS = 350;
+    static constexpr uint32_t WINDOW_MS = 300;
     static constexpr uint8_t MAX = 3;
 
     uint8_t click(uint32_t now_ms);   // MAX se chegou no último, senão 0

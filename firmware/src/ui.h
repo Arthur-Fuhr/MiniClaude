@@ -20,6 +20,8 @@ void ui_status(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const
 // Uma tela do app Claude (título + conteúdo), deslocada dx px pra direita.
 void ui_claude_screen(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, uint8_t screen,
                       int dx);
+// Pedido de permissão do Claude Code (por cima de tudo): ferramenta, resumo e tempo.
+void ui_permission(U8G2& g, const DeviceState& s, uint32_t now_ms);
 void ui_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted);  // alerta da frente
 void ui_asleep(U8G2& g, uint32_t now_ms);        // descanso: bonequinho grande dormindo
 void ui_disconnected(U8G2& g, uint32_t now_ms);  // PC não responde

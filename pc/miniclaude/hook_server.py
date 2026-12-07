@@ -24,10 +24,12 @@ class _ExclusiveServer(ThreadingHTTPServer):
         super().server_bind()
 
 
-def start_hook_server(on_event: Callable[[dict], None], port: int = PORT) -> ThreadingHTTPServer:
+def start_hook_server(on_event: Callable[[dict], None], port: int = PORT,
+                      on_permission: Callable[[dict], str | None] | None = None
+                      ) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
-            if self.path != "/event":
+            if self.path not in ("/event", "/permission"):
                 self.send_response(404)
                 self.end_headers()
                 return
@@ -44,6 +46,17 @@ def start_hook_server(on_event: Callable[[dict], None], port: int = PORT) -> Thr
             except ValueError:
                 self.send_response(400)
                 self.end_headers()
+                return
+            if self.path == "/permission":
+                # espera o botão do aparelho; o evento também conta como os outros
+                on_event(event)
+                answer = on_permission(event) if on_permission else None
+                body = json.dumps({"decision": answer}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
                 return
             on_event(event)
             self.send_response(204)

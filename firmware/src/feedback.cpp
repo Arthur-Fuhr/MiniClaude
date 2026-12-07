@@ -31,6 +31,9 @@ void feedback_set_sound(bool on) { sound_on = on; }
 void feedback_set_led(uint8_t level) { led_level = level; }
 void feedback_set_mic_off(bool off) { mic_off = off; }
 
+static bool perm_on = false;
+void feedback_set_perm(bool on) { perm_on = on; }
+
 static bool song_on = false;
 static uint32_t song_freq = 0;
 static uint8_t song_r = 0, song_g = 0, song_b = 0;
@@ -210,6 +213,9 @@ void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool con
     if (song_on && (int32_t)(click_until - now_ms) <= 0) f = song_freq;  // o clique ainda bipa
     if (!connected) {
         set_led(0, 0, 0);
+    } else if (perm_on) {
+        bool on = (now_ms / 250) % 2 == 0;  // pedido de permissão: laranja piscando rápido
+        set_led(on ? 255 : 0, on ? 80 : 0, 0);
     } else if (a && a->kind == 'd') {
         bool on = (now_ms / 500) % 2 == 0;  // "pronto": verde piscando
         set_led(0, on ? 255 : 0, 0);

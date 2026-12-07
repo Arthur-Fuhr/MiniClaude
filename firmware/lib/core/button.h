@@ -3,12 +3,12 @@
 
 enum class ButtonEvent { None, Short, Long, VeryLong };
 
-// Debounce de 30 ms. Long dispara uma vez ao chegar a 1500 ms segurando; continuando a
+// Debounce de 15 ms. Long dispara uma vez ao chegar a 1500 ms segurando; continuando a
 // segurar, VeryLong dispara uma vez aos 3000 ms (abre os ajustes do app).
 // Short dispara ao soltar se ficou menos que LONG_MS.
 class Button {
 public:
-    static constexpr uint32_t DEBOUNCE_MS = 30;
+    static constexpr uint32_t DEBOUNCE_MS = 15;
     static constexpr uint32_t LONG_MS = 1500;
     static constexpr uint32_t VERY_LONG_MS = 3000;
 

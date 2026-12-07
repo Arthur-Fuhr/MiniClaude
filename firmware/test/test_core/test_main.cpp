@@ -866,10 +866,10 @@ void test_multiclick_counts_after_window() {
 void test_multiclick_double_and_window_restarts() {
     MultiClick m;
     m.click(0);
-    TEST_ASSERT_EQUAL(0, m.update(300));
-    m.click(300);                            // 2º clique: a janela recomeça
-    TEST_ASSERT_EQUAL(0, m.update(600));
-    TEST_ASSERT_EQUAL(2, m.update(650));
+    TEST_ASSERT_EQUAL(0, m.update(250));
+    m.click(250);                            // 2º clique: a janela recomeça
+    TEST_ASSERT_EQUAL(0, m.update(250 + MultiClick::WINDOW_MS - 1));
+    TEST_ASSERT_EQUAL(2, m.update(250 + MultiClick::WINDOW_MS));
 }
 
 void test_multiclick_triple_fires_right_away() {
@@ -1166,8 +1166,25 @@ void test_apps_message_monitor_bit() {
     TEST_ASSERT_EQUAL(APP_BIT_MONITOR, s.apps_on);
 }
 
+void test_perm_message_show_and_end() {
+    DeviceState s;
+    TEST_ASSERT_FALSE(s.perm_active(0));
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"perm\",\"id\":7,\"tool\":\"Bash\",\"txt\":\"rm -rf x\",\"s\":25}", 1000));
+    TEST_ASSERT_TRUE(s.perm_active(1000));
+    TEST_ASSERT_EQUAL_STRING("Bash", s.perm.tool);
+    TEST_ASSERT_EQUAL_STRING("rm -rf x", s.perm.txt);
+    TEST_ASSERT_TRUE(s.perm_active(1000 + 24999));
+    TEST_ASSERT_FALSE(s.perm_active(1000 + 25000));        // o tempo acabou sozinho
+    s.apply("{\"t\":\"perm\",\"id\":8,\"tool\":\"Edit\",\"s\":25}", 2000);
+    s.apply("{\"t\":\"perm\",\"id\":7,\"end\":1}", 2100);  // fim de um pedido velho: ignora
+    TEST_ASSERT_TRUE(s.perm_active(2100));
+    s.apply("{\"t\":\"perm\",\"id\":8,\"end\":1}", 2200);
+    TEST_ASSERT_FALSE(s.perm_active(2200));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_perm_message_show_and_end);
     RUN_TEST(test_format_tokens);
     RUN_TEST(test_format_duration);
     RUN_TEST(test_format_pct);

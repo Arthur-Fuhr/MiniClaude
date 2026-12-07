@@ -11,7 +11,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-EVENTS = ("UserPromptSubmit", "Stop", "Notification", "SessionEnd")
+EVENTS = ("UserPromptSubmit", "Stop", "Notification", "SessionEnd", "PermissionRequest")
+# PermissionRequest espera o botão do aparelho (até 25 s): precisa de mais tempo que os outros
+TIMEOUTS = {"PermissionRequest": 30}
 MARKER = "miniclaude.hook"
 MARKERS = ("miniclaude.hook", "miniclaude-hook")  # dev (python -m) e exe instalado
 SETTINGS = Path.home() / ".claude" / "settings.json"
@@ -40,7 +42,8 @@ def merge_hooks(settings: dict, command: str) -> dict:
     hooks = settings.setdefault("hooks", {})
     for ev in EVENTS:
         hooks.setdefault(ev, []).append(
-            {"hooks": [{"type": "command", "command": command, "timeout": 5}]})
+            {"hooks": [{"type": "command", "command": command,
+                        "timeout": TIMEOUTS.get(ev, 5)}]})
     return settings
 
 

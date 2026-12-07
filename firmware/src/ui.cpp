@@ -464,3 +464,36 @@ void ui_hold_hint(U8G2& g, uint32_t held_ms) {
 void ui_game(U8G2& g, const Game& game, uint32_t best, uint32_t now_ms) {
     draw_game(g, game, best, now_ms);
 }
+
+// ---------- pedido de permissão ----------
+
+void ui_permission(U8G2& g, const DeviceState& s, uint32_t now_ms) {
+    const DeviceState::Perm& p = s.perm;
+    // faixa de cima invertida: "PODE?" + ferramenta
+    g.drawBox(0, 0, 128, 15);
+    g.setDrawColor(0);
+    g.setFont(u8g2_font_7x14B_tf);
+    g.drawStr(2, 12, "PODE?");
+    g.setFont(u8g2_font_6x10_tf);
+    g.drawStr(128 - g.getStrWidth(p.tool) - 2, 11, p.tool);
+    g.setDrawColor(1);
+    // resumo do pedido em até 3 linhas de 21 letras
+    g.setFont(u8g2_font_6x10_tf);
+    const char* t = p.txt;
+    size_t len = strlen(t);
+    char line[22];
+    for (int row = 0; row < 3 && len > 0; row++) {
+        size_t n = len > 21 ? 21 : len;
+        memcpy(line, t, n);
+        line[n] = '\0';
+        g.drawStr(1, 26 + row * 10, line);
+        t += n;
+        len -= n;
+    }
+    // tempo que falta (barra encolhendo)
+    uint32_t total = p.secs * 1000u, el = now_ms - p.start_ms;
+    int w = el >= total ? 0 : (int)((total - el) * 126 / total);
+    g.drawBox(1, 53, w, 2);
+    g.setFont(u8g2_font_5x8_tf);
+    g.drawStr(1, 63, "1x sim  segure nao  2x PC");
+}

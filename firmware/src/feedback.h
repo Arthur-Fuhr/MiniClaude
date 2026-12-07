@@ -34,5 +34,7 @@ void feedback_meeting(uint32_t now_ms);
 // Musiquinhas: on = tocando; freq = nota agora (0 = pausa), r/g/b = cor da festa no LED.
 // Tocando, o som e o LED são da música (só os alertas do Claude e a bomba ficam na frente).
 void feedback_set_song(bool on, uint32_t freq, uint8_t r, uint8_t g, uint8_t b);
+// Pedido de permissão do Claude na tela: LED laranja piscando rápido (por cima do resto).
+void feedback_set_perm(bool on);
 // Entrada: o LED passa vermelho → verde → azul e apaga no fim. t_ms = tempo desde que ligou.
 void feedback_boot(uint32_t t_ms);

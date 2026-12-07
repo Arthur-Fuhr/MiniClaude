@@ -100,6 +100,13 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
 
 Usa os **controles de mídia do próprio Windows** (os mesmos das teclas de mídia do teclado): não precisa de login, senha nem chave do Spotify. Só lê título, artista, posição e tocando/pausado, e manda tocar/pausar, próxima e anterior.
 
+## Aprovar pelo botão
+
+Quando o Claude Code pede permissão (rodar um comando, editar um arquivo...), o aparelho mostra **PODE?** por cima de tudo, com a ferramenta, um resumo do pedido e uma barra de tempo, e o LED pisca laranja.
+
+- **1 clique**: aprova. **Segurar**: recusa. **2 cliques**: decide no PC (o terminal pergunta como sempre).
+- Sem resposta em 25 s, ou sem o aparelho conectado, o Claude pergunta no terminal normalmente.
+
 ## Alertas do Claude (só dentro do app Claude)
 
 - "PRONTO!" e "ESPERANDO VOCE" aparecem **só no app Claude**: em outro app (no CS2, por exemplo) nada aparece por cima e nada bipa.

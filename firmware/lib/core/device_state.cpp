@@ -122,6 +122,19 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
         int mu = doc["mu"].is<int>() ? doc["mu"].as<int>() : -1;
         tm.apply(doc["st"] | "off", doc["cd"] | "", pr[0], doc["un"] | 0, mt, doc["mi"] | 0,
                  (doc["on"] | 0) != 0, mu, now_ms);
+    } else if (!strcmp(t, "perm")) {
+        uint16_t id = (uint16_t)(doc["id"] | 0);
+        if (doc["end"] | 0) {
+            if (perm.id == id) perm.active = false;  // o PC desistiu de esperar
+        } else {
+            perm.active = true;
+            perm.id = id;
+            copy_str(perm.tool, sizeof perm.tool, doc["tool"] | "?");
+            copy_str(perm.txt, sizeof perm.txt, doc["txt"] | "");
+            int s = doc["s"] | 25;
+            perm.secs = (uint32_t)(s < 1 ? 1 : s > 120 ? 120 : s);
+            perm.start_ms = now_ms;
+        }
     } else if (!strcmp(t, "mon")) {
         auto num = [&](const char* key) -> int32_t {
             return doc[key].is<int32_t>() ? doc[key].as<int32_t>() : -1;

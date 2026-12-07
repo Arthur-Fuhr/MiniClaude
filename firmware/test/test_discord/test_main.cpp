@@ -25,7 +25,7 @@ void test_multiclick_double() {
     m.click(1000);
     TEST_ASSERT_EQUAL(0, m.update(1200));
     m.click(1200);
-    TEST_ASSERT_EQUAL(0, m.update(1500));  // a janela recomeça no segundo clique
+    TEST_ASSERT_EQUAL(0, m.update(1450));  // a janela recomeça no segundo clique
     TEST_ASSERT_EQUAL(2, m.update(1200 + MultiClick::WINDOW_MS));
 }
 
