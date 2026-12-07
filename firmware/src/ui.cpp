@@ -402,12 +402,13 @@ void ui_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted) {
 void ui_asleep(U8G2& g, const DeviceState& s, uint32_t now_ms) {
     draw_asleep(g, now_ms);
     if (!(s.apps_on & APP_BIT_WEATHER) || !weather_active(s.wx, now_ms)) return;
-    // tempo no canto de cima, andando junto com o bonequinho (contra marcas no OLED)
-    int drift = (int)((now_ms / 60000UL) % 5) * 3;
-    int x = 92 - drift;
-    weather_icon_small(g, x, 1, s.wx.icon, s.wx.day);
+    // tempo à esquerda do bonequinho (os "Z" sobem pela direita), andando junto com ele
+    // contra marcas no OLED
+    int drift = (int)((now_ms / 60000UL) % 5) * 3 - 6;
+    int x = 10 + drift / 2;
+    weather_icon_small(g, x + 2, 26, s.wx.icon, s.wx.day);
     g.setFont(u8g2_font_6x10_tf);
-    weather_draw_temp(g, x + 14, 11, s.wx.temp);
+    weather_draw_temp(g, x, 50, s.wx.temp);
 }
 
 void ui_disconnected(U8G2& g, uint32_t now_ms) { draw_disconnected(g, now_ms); }
