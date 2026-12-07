@@ -8,6 +8,7 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:  # rodar à mão (Actions > release > Run workflow) numa tag
 
 permissions:
   contents: write
