@@ -35,3 +35,7 @@ void mascot_drop(U8G2& g, int x, int y_base, uint32_t t_ms);
 // Joguinho do pulo: correndo (perninhas alternando) ou no ar (braços pra cima).
 // ~22x16 px a partir de x, com os pés em foot_y.
 void mascot_run(U8G2& g, int x, int foot_y, uint32_t now_ms, bool in_air);
+
+// Dançando no ritmo (app Musiquinhas): beat = tempo da música (semínima), troca a pose a
+// cada tempo. ~24x20 px a partir de x, com os pés em y_base.
+void mascot_dance(U8G2& g, int x, int y_base, uint32_t now_ms, uint16_t beat);

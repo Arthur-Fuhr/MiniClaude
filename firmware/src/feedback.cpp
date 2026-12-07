@@ -31,6 +31,17 @@ void feedback_set_sound(bool on) { sound_on = on; }
 void feedback_set_led(uint8_t level) { led_level = level; }
 void feedback_set_mic_off(bool off) { mic_off = off; }
 
+static bool song_on = false;
+static uint32_t song_freq = 0;
+static uint8_t song_r = 0, song_g = 0, song_b = 0;
+void feedback_set_song(bool on, uint32_t freq, uint8_t r, uint8_t g, uint8_t b) {
+    song_on = on;
+    song_freq = freq;
+    song_r = r;
+    song_g = g;
+    song_b = b;
+}
+
 static bool tm_soon = false, tm_presence = false;
 static uint8_t tm_r = 0, tm_g = 0, tm_b = 0;
 void feedback_set_teams(bool soon, bool presence, uint8_t r, uint8_t g, uint8_t b) {
@@ -196,6 +207,7 @@ void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool con
     const Alert* a = alert_led ? s.current() : nullptr;
     uint32_t f = (int32_t)(click_until - now_ms) > 0 ? beep_freq : renew_tone(now_ms);
     if (!f) f = meeting_tone(now_ms);
+    if (song_on && (int32_t)(click_until - now_ms) <= 0) f = song_freq;  // o clique ainda bipa
     if (!connected) {
         set_led(0, 0, 0);
     } else if (a && a->kind == 'd') {
@@ -203,6 +215,8 @@ void feedback_update(const DeviceState& s, uint32_t now_ms, bool muted, bool con
         set_led(0, on ? 255 : 0, 0);
     } else if (a) {
         set_led(255, 80, 0);
+    } else if (song_on) {
+        set_led(song_r, song_g, song_b);  // musiquinha: cor da festa trocando no ritmo
     } else if (tm_soon) {
         bool on = (now_ms / 400) % 2 == 0;  // reunião do Teams daqui a pouco: roxo piscando
         set_led(on ? 140 : 0, 0, on ? 255 : 0);

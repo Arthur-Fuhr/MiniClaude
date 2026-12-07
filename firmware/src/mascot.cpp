@@ -196,3 +196,39 @@ void mascot_run(U8G2& g, int x, int foot_y, uint32_t now_ms, bool in_air) {
     g.drawBox(x, top + 5, 2, 3);     // bracinhos balançando
     g.drawBox(x + 20, top + 4 + (step ? 1 : 0), 2, 3);
 }
+
+// ---------- dança (app Musiquinhas) ----------
+
+void mascot_dance(U8G2& g, int x, int y_base, uint32_t now_ms, uint16_t beat) {
+    // 4 passos, um por tempo da música: inclina pra esquerda, pula, inclina pra direita, agacha
+    uint8_t pose = beat % 4;
+    uint32_t sub = now_ms % 250;  // balancinho dentro do tempo
+    int lean = pose == 0 ? -2 : pose == 2 ? 2 : 0;
+    int lift = pose == 1 ? 4 : 0;
+    int squash = pose == 3 ? 2 : 0;
+    int top = y_base - 15 - lift + squash;
+    int bx = x + lean;
+
+    g.drawBox(bx + 2, top, 18, 12 - squash);  // corpo
+    for (int i = 0; i < 4; i++) {             // perninhas (abrem no agachado)
+        int spread = pose == 3 ? (i < 2 ? -1 : 1) : 0;
+        g.drawBox(x + 4 + i * 4 + spread, top + 12 - squash, 2, 3 + lift);
+    }
+    // bracinhos: pra cima do lado da inclinação, os dois no pulo, dos lados no agachado
+    bool left_up = pose == 0 || pose == 1;
+    bool right_up = pose == 2 || pose == 1;
+    if (left_up) g.drawBox(bx, top - 3 - (sub < 125 ? 1 : 0), 2, 6);
+    else g.drawBox(bx - 1, top + 5, 3, 2);
+    if (right_up) g.drawBox(bx + 20, top - 3 - (sub >= 125 ? 1 : 0), 2, 6);
+    else g.drawBox(bx + 20, top + 5, 3, 2);
+    // olhos felizes (^ ^) e boca aberta cantando
+    hole(g, bx + 6, top + 3, 1, 1);
+    hole(g, bx + 7, top + 2, 1, 1);
+    hole(g, bx + 8, top + 3, 1, 1);
+    hole(g, bx + 13, top + 3, 1, 1);
+    hole(g, bx + 14, top + 2, 1, 1);
+    hole(g, bx + 15, top + 3, 1, 1);
+    hole(g, bx + 9, top + 7 - squash / 2, 4, (beat % 2) ? 3 : 2);
+    // sombra
+    g.drawHLine(x + 11 - (9 - lift), y_base + 2, 18 - lift * 2);
+}

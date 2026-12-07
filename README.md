@@ -84,6 +84,13 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
 - Precisa de um app seu no portal do Azure (Entra ID) com a conta de trabalho: a janela Apps → Teams → Configurar… explica. No primeiro uso o aparelho mostra um código pra digitar em `microsoft.com/devicelogin`. Se aparecer "PECA AO TI", sua empresa exige que o administrador aprove o app.
 - Só funciona com conta de trabalho/escola: a Microsoft não dá status nem chats de conta pessoal pela API.
 
+### App Musiquinhas
+
+- O MiniClaude toca melodias no buzzer e **dança no ritmo**, com notinhas subindo e o LED trocando de cor a cada tempo.
+- Músicas: Jingle Bells, Noite Feliz e Deck the Halls (Natal), Parabéns pra você, Brilha Estrelinha, Ode à Alegria, Para Elisa e o Tema do MiniClaude. Todas de domínio público, menos o tema, que é original.
+- Na lista: **clique** passa pra próxima música, **segurar** toca. Tocando: **clique** para, **segurar** para e volta pro menu.
+- Com o som mudo (ou Volume desligado) ele só dança.
+
 ### App Claude
 
 - Telas USO → SESSOES → AGORA → RITMO. **Clique** troca de tela; **segurar** volta pro menu.

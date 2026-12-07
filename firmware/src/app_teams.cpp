@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "anim.h"
 #include "apps.h"
 #include "teams.h"
 #include "ui.h"
