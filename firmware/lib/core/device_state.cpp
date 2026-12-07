@@ -86,6 +86,7 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
             if (id && !strcmp(id, "discord")) apps_on |= APP_BIT_DISCORD;
             if (id && !strcmp(id, "monitor")) apps_on |= APP_BIT_MONITOR;
             if (id && !strcmp(id, "teams")) apps_on |= APP_BIT_TEAMS;
+            if (id && !strcmp(id, "weather")) apps_on |= APP_BIT_WEATHER;
         }
     } else if (!strcmp(t, "cs2")) {
         auto ch = [&](const char* key, char def) {
@@ -157,6 +158,16 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
             ask.secs = (uint32_t)(s < 1 ? 1 : s > 300 ? 300 : s);
             ask.start_ms = now_ms;
             if (ask.nopt == 0) ask.active = false;
+        }
+    } else if (!strcmp(t, "wx")) {
+        const char* ic = doc["ic"] | "N";
+        bool hilo = doc["hi"].is<int>() && doc["lo"].is<int>();
+        int rain = doc["pp"].is<int>() ? doc["pp"].as<int>() : -1;
+        wx.apply(doc["c"] | "", doc["tp"] | 0, doc["fl"] | (doc["tp"] | 0), ic[0],
+                 (doc["dy"] | 1) != 0, hilo, doc["hi"] | 0, doc["lo"] | 0, rain, now_ms);
+        for (JsonArray h : doc["h"].as<JsonArray>()) {
+            const char* hic = h[2] | "N";
+            wx.add_hour(h[0] | 0, h[1] | 0, hic[0]);
         }
     } else if (!strcmp(t, "mon")) {
         auto num = [&](const char* key) -> int32_t {

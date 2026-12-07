@@ -1,5 +1,7 @@
 #include "ui.h"
 
+#include "weather_draw.h"
+
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -397,7 +399,16 @@ void ui_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted) {
     draw_alert(g, s, now_ms, muted, false);
 }
 
-void ui_asleep(U8G2& g, uint32_t now_ms) { draw_asleep(g, now_ms); }
+void ui_asleep(U8G2& g, const DeviceState& s, uint32_t now_ms) {
+    draw_asleep(g, now_ms);
+    if (!(s.apps_on & APP_BIT_WEATHER) || !weather_active(s.wx, now_ms)) return;
+    // tempo no canto de cima, andando junto com o bonequinho (contra marcas no OLED)
+    int drift = (int)((now_ms / 60000UL) % 5) * 3;
+    int x = 92 - drift;
+    weather_icon_small(g, x, 1, s.wx.icon, s.wx.day);
+    g.setFont(u8g2_font_6x10_tf);
+    weather_draw_temp(g, x + 14, 11, s.wx.temp);
+}
 
 void ui_disconnected(U8G2& g, uint32_t now_ms) { draw_disconnected(g, now_ms); }
 

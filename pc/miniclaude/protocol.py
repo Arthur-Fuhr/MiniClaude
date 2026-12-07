@@ -103,6 +103,11 @@ def ask_msg(fields: dict) -> bytes:
     return _encode({"t": "ask", **fields})
 
 
+def weather_msg(fields: dict) -> bytes:
+    """Clima (ver plugins/weather.py): c, tp, fl, ic, dy, hi, lo, pp, h."""
+    return _encode({"t": "wx", **fields})
+
+
 def parse_device_line(line: bytes) -> dict | None:
     try:
         obj = json.loads(line.decode("utf-8").strip())

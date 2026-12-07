@@ -270,7 +270,7 @@ void loop() {
             else if (busy) cur.draw(oled, ctx, now);
             else if (alert_here) ui_alert(oled, state, now, ctx.muted);
             else if (bomb != Cs2Overlay::None) cs2_bomb_draw(oled, ctx, now);
-            else if (asleep) ui_asleep(oled, now);
+            else if (asleep) ui_asleep(oled, state, now);
             else if (launcher.is_open()) cur.draw(oled, ctx, now);
             else launcher_draw(oled, ctx, launcher, now);
             // segurando depois de abrir/fechar o app: barrinha "segure: ajustes"

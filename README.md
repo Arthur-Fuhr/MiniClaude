@@ -91,6 +91,13 @@ Um botão só, com a mesma regra em todo lugar: **clique** = próxima coisa; **s
 - Na lista: **clique** passa pra próxima (a última é "Voltar"), **segurar** toca. Tocando: **clique** para, **segurar** para e volta pras Extras.
 - Com o som mudo (ou Volume desligado) ele só dança.
 
+### App Clima (opcional)
+
+- Tempo agora (ícone animado e temperatura), máxima/mínima, chance de chuva, sensação térmica e as próximas horas.
+- Com o app instalado, a temperatura também aparece no canto da tela de descanso.
+- A cidade é descoberta pelo IP (ipinfo.io, com ipwho.is de reserva) e o tempo vem do Open-Meteo, grátis e sem cadastro, atualizado a cada 10 min.
+- **Segurar** volta pro menu.
+
 ### App Claude
 
 - Telas USO → SESSOES → AGORA → RITMO. **Clique** troca de tela; **segurar** volta pro menu.

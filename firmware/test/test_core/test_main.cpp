@@ -1201,8 +1201,34 @@ void test_ask_message_items() {
     TEST_ASSERT_FALSE(s.ask_active(10));
 }
 
+void test_weather_message() {
+    DeviceState s;
+    TEST_ASSERT_TRUE(s.apply("{\"t\":\"wx\",\"c\":\"Novo Hamburgo\",\"tp\":30,\"fl\":32,\"ic\":\"R\","
+                             "\"dy\":1,\"hi\":31,\"lo\":20,\"pp\":80,"
+                             "\"h\":[[17,29,\"P\"],[19,26,\"N\"],[21,24,\"C\"],[23,23,\"C\"],[1,22,\"C\"]]}", 0));
+    const Weather& w = s.wx;
+    TEST_ASSERT_EQUAL_STRING("Novo Hamburgo", w.city);
+    TEST_ASSERT_EQUAL(30, w.temp);
+    TEST_ASSERT_EQUAL_CHAR('R', w.icon);
+    TEST_ASSERT_TRUE(w.has_hilo);
+    TEST_ASSERT_EQUAL(80, w.rain);
+    TEST_ASSERT_EQUAL(4, w.nhours);                 // no máximo 4
+    TEST_ASSERT_EQUAL(19, w.hours[1].hour);
+    TEST_ASSERT_EQUAL_CHAR('N', w.hours[1].icon);
+    TEST_ASSERT_TRUE(weather_active(w, 1000));
+    TEST_ASSERT_FALSE(weather_active(w, Weather::STALE_MS + 1));
+    s.apply("{\"t\":\"wx\",\"c\":\"X\",\"tp\":-5,\"ic\":\"?\"}", 10);
+    TEST_ASSERT_EQUAL_CHAR('N', s.wx.icon);
+    TEST_ASSERT_FALSE(s.wx.has_hilo);
+    TEST_ASSERT_EQUAL(-1, s.wx.rain);
+    TEST_ASSERT_EQUAL(0, s.wx.nhours);
+    s.apply("{\"t\":\"apps\",\"on\":[\"weather\"]}", 10);
+    TEST_ASSERT_TRUE(s.apps_on & APP_BIT_WEATHER);
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_weather_message);
     RUN_TEST(test_ask_message_items);
     RUN_TEST(test_perm_message_show_and_end);
     RUN_TEST(test_format_tokens);

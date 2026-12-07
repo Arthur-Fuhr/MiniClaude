@@ -56,7 +56,11 @@ TEAMS = PluginInfo("teams", "Microsoft Teams",
                    "quantos chats têm mensagem nova. 1 clique muta/desmuta o microfone do PC. "
                    "Usa o Microsoft Graph com um app seu no Azure: só leitura, sem senha "
                    "guardada.", optional=True)
-PLUGINS = [CLAUDE, CS2, MUSIC, DISCORD, MONITOR, TEAMS]
+WEATHER = PluginInfo("weather", "Clima",
+                     "Tempo agora, máxima e mínima do dia, chance de chuva e as próximas horas, "
+                     "no app Clima e na tela de descanso. Usa o Open-Meteo (grátis, sem "
+                     "cadastro) e acha sua cidade pelo IP.", optional=True)
+PLUGINS = [CLAUDE, CS2, MUSIC, DISCORD, MONITOR, TEAMS, WEATHER]
 
 
 def find(pid: str) -> PluginInfo | None:
@@ -102,6 +106,10 @@ def status(cfg: dict, pid: str) -> tuple[bool, str]:
         return _discord_status(cfg)
     if pid == "teams":
         return _teams_status(cfg)
+    if pid == "weather":
+        if is_installed(cfg, "weather"):
+            return True, "Ligado ✓  A cidade vem do seu IP; o tempo atualiza a cada 10 min."
+        return False, "Clique em Instalar pra ver o tempo no aparelho."
     if pid == "monitor":
         if not is_installed(cfg, "monitor"):
             return False, "Clique em Instalar e abra o app Monitor no aparelho."
@@ -289,6 +297,7 @@ class PluginHost:
         self.start_threads = start_threads
         self._discord = None
         self._teams = None
+        self._weather = None
         self.clock = clock
         self.gsi_port = gsi_port
         self._cs2_state = None
@@ -334,6 +343,13 @@ class PluginHost:
         elif not want_tm and self._teams is not None:
             self._teams.stop()
             self._teams = None
+        want_wx = is_installed(self.cfg, "weather")
+        if want_wx and self._weather is None:
+            from .weather import WeatherPlugin
+            self._weather = WeatherPlugin(self.cfg, start_thread=self.start_threads)
+        elif not want_wx and self._weather is not None:
+            self._weather.stop()
+            self._weather = None
         want_mon = is_installed(self.cfg, "monitor")
         if want_mon and self._monitor is None:
             self._start_monitor()
@@ -418,6 +434,9 @@ class PluginHost:
         if self._teams is not None:
             self._teams.stop()
             self._teams = None
+        if self._weather is not None:
+            self._weather.stop()
+            self._weather = None
         self._stop_monitor()
         if self._cs2_server is not None:
             self._cs2_server.shutdown()
@@ -471,6 +490,11 @@ class PluginHost:
         t = self._teams
         if t is not None and (t.state.take_changed() or heartbeat):
             out.append(t.state.message())
+        wx = self._weather
+        if wx is not None and (wx.state.take_changed() or heartbeat):
+            m = wx.state.message()
+            if m is not None:
+                out.append(m)
         with self._mon_lock:
             if self._mon_pending is not None:
                 out.append(self._mon_pending)

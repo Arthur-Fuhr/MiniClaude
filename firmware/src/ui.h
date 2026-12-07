@@ -25,7 +25,8 @@ void ui_permission(U8G2& g, const DeviceState& s, uint32_t now_ms);
 // Pergunta de múltipla escolha do Claude (por cima de tudo): pergunta e opções em carrossel.
 void ui_ask(U8G2& g, const DeviceState& s, uint32_t now_ms);
 void ui_alert(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted);  // alerta da frente
-void ui_asleep(U8G2& g, uint32_t now_ms);        // descanso: bonequinho grande dormindo
+// descanso: bonequinho grande dormindo; com o app Clima instalado, o tempo no canto
+void ui_asleep(U8G2& g, const DeviceState& s, uint32_t now_ms);
 void ui_disconnected(U8G2& g, uint32_t now_ms);  // PC não responde
 // Menu de configurações aberto (lista ou opção sendo mudada), com a barra de cima.
 void ui_settings(U8G2& g, const DeviceState& s, uint32_t now_ms, bool muted, const Settings& cfg,
