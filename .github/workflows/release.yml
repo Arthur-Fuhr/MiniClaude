@@ -1,0 +1,91 @@
+# Release: ao criar uma tag vX.Y.Z (igual ao arquivo VERSION), monta e publica
+#   miniclaude-firmware.bin   firmware completo do aparelho (gravado no endereço 0x0)
+#   MiniClaude-linux.tar.gz   programa do PC pro Linux (packaging/linux/install.sh)
+#   MiniClaude-Setup.exe      instalador do Windows
+# O programa do PC baixa daqui pra se atualizar sozinho (pc/miniclaude/updater.py).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag igual ao VERSION
+        run: |
+          test "${GITHUB_REF_NAME#v}" = "$(cat VERSION)" || {
+            echo "A tag ${GITHUB_REF_NAME} não bate com VERSION ($(cat VERSION))"; exit 1; }
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Testes do PC
+        run: |
+          pip install -e "pc[dev]"
+          cd pc && pytest -q
+
+  firmware:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('firmware/platformio.ini') }}
+      - name: Compila
+        run: |
+          pip install platformio esptool
+          cd firmware
+          pio test -e native
+          pio run -e esp32dev
+          bash merge_bin.sh python
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: firmware/.pio/build/esp32dev/miniclaude-firmware.bin
+
+  linux:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pacote
+        run: git archive --format=tar.gz --prefix=MiniClaude/ -o MiniClaude-linux.tar.gz HEAD VERSION README.md pc packaging/linux
+      - uses: actions/upload-artifact@v4
+        with: {name: linux, path: MiniClaude-linux.tar.gz}
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Instalador
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          pip install -e "pc[build]"
+          ./packaging/build.ps1
+      - uses: actions/upload-artifact@v4
+        with: {name: windows, path: packaging/Output/MiniClaude-Setup.exe}
+
+  publish:
+    needs: [firmware, linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: out, merge-multiple: true}
+      - name: Publica
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
+            --title "MiniClaude $GITHUB_REF_NAME" --generate-notes

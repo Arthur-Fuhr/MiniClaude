@@ -28,7 +28,10 @@ except ValueError:
     gi.require_version("AppIndicator3", "0.1")
 PY
 if ((${#missing[@]})); then
-    if command -v apt-get >/dev/null; then
+    if [ -n "${MINICLAUDE_UPDATE:-}" ]; then
+        # atualização automática: sem terminal pra pedir a senha do sudo
+        echo "Aviso: faltam pacotes do sistema (${missing[*]}); rode o instalador à mão."
+    elif command -v apt-get >/dev/null; then
         say "Instalando pacotes do sistema: ${missing[*]} (pede a senha do sudo)"
         sudo apt-get install -y "${missing[@]}"
     else
@@ -79,7 +82,7 @@ say "Ligando os ganchos do Claude Code e o início automático"
 group=dialout
 getent group uucp >/dev/null && ! getent group dialout >/dev/null && group=uucp
 relogin=0
-if ! id -nG "$USER" | tr ' ' '\n' | grep -qx "$group"; then
+if [ -z "${MINICLAUDE_UPDATE:-}" ] && ! id -nG "$USER" | tr ' ' '\n' | grep -qx "$group"; then
     say "Liberando a porta USB: adicionando $USER ao grupo $group (pede a senha do sudo)"
     sudo usermod -aG "$group" "$USER"
     relogin=1

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "miniclaude"
-version = "0.1.0"
+version = "0.5.0"
 requires-python = ">=3.11"
 dependencies = ["pyserial>=3.5", "tzdata", "pystray>=0.19", "Pillow>=10",
                 # app Música: controles de mídia do Windows
@@ -15,7 +15,9 @@ dependencies = ["pyserial>=3.5", "tzdata", "pystray>=0.19", "Pillow>=10",
                 # app Música no Linux: MPRIS pelo D-Bus
                 "jeepney>=0.8; sys_platform == 'linux'",
                 # app Monitor do PC
-                "psutil>=5.9", "nvidia-ml-py>=12"]
+                "psutil>=5.9", "nvidia-ml-py>=12",
+                # atualizar o firmware do aparelho
+                "esptool>=4.7"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

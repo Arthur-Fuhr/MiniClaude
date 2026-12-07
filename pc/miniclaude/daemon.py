@@ -13,6 +13,7 @@ from .pace import PaceTracker
 from .protocol import (SID_LEN, accounts_msg, clear_msg, now_msg, pace_msg, parse_device_line,
                        renew_msg, sessions_msg, time_msg, usage_msg)
 from .sessions import SessionTracker
+from .updater import HELLO_WAIT_S
 
 log = logging.getLogger(__name__)
 
@@ -74,6 +75,10 @@ class Daemon:
         self.plugins = None
         # Aprovar pelo aparelho (gancho PermissionRequest): o servidor HTTP chama ask().
         from .permission import PermissionBroker
+        # Atualizador (a bandeja liga): confere o firmware do aparelho a cada conexão.
+        self.updater = None
+        self._fw: str | None = None         # versão que o aparelho disse no "hello"
+        self._fw_since: float | None = None  # quando conectou (esperando o "hello")
         self.permissions = PermissionBroker(connected=lambda: bool(getattr(self.link, "connected", False)))
 
     def status(self) -> dict:
@@ -106,14 +111,45 @@ class Daemon:
         except Exception:
             log.exception("erro no ciclo (continuando)")
 
+    def _check_firmware(self, now: float, just_connected: bool) -> None:
+        """Ao conectar: pergunta a versão; firmware velho ou sem resposta -> grava o da release."""
+        up = self.updater
+        if up is None:
+            return
+        if just_connected:
+            self._fw, self._fw_since = None, now
+            self.link.send(b'{"t":"ping"}\n')
+            return
+        if self._fw_since is None or up.busy:
+            return
+        if self._fw is None and now - self._fw_since < HELLO_WAIT_S:
+            return
+        self._fw_since = None  # uma vez por conexão
+        fw, port, link = self._fw, getattr(self.link, "port", None), self.link
+        if not port:
+            return
+
+        def run():
+            url = up.firmware_needed(fw)
+            if url:
+                log.info("aparelho %s: firmware %s, gravando o da última release",
+                         port, fw or "desconhecido")
+                up.update_firmware(port, url, link.pause, link.resume)
+
+        threading.Thread(target=run, name="firmware", daemon=True).start()
+
     def tick(self, now: float) -> None:
+        if self.updater is not None and self.updater.busy:
+            return  # gravando o firmware: a porta é do atualizador
         replay = self.link.take_just_connected()
+        self._check_firmware(now, replay)
         for raw in self.link.read_lines():
             msg = parse_device_line(raw)
             if not msg:
                 continue
             if msg["t"] == "hello":
                 log.info("aparelho ligou (fw %s)", msg.get("fw"))
+                self._fw = str(msg.get("fw") or "0")
                 replay = True
             elif msg["t"] == "ack" and self._alerts:
                 self._alerts.pop(0)

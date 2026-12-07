@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import account, autostart, paths, plugins
+from . import __version__, account, autostart, paths, plugins
 from .app_state import apply_answer, should_ask
 from .config import load_config, save_config
 
@@ -60,6 +60,9 @@ def run_tray() -> int:
         save_config(None, cfg)
     host.apply()
     daemon.plugins = host
+    from .updater import CHECK_EVERY_S, Updater
+    updater = Updater()
+    daemon.updater = updater  # firmware do aparelho: confere a cada conexão
     apps_open = threading.Event()
 
     def apps_changed():
@@ -193,6 +196,20 @@ def run_tray() -> int:
         else:
             connect_account()
 
+    def check_updates(icon=None, item=None):
+        threading.Thread(target=lambda: updater.check_pc(force=True), daemon=True).start()
+
+    def update_loop():  # programa do PC: ao abrir (depois de 1 min) e a cada 6 h
+        if stop.wait(60):
+            return
+        while True:
+            try:
+                updater.check_pc()
+            except Exception:
+                log.exception("atualizador: erro")
+            if stop.wait(CHECK_EVERY_S):
+                return
+
     def quit_app(icon, item):
         stop.set()
         icon.stop()
@@ -207,6 +224,7 @@ def run_tray() -> int:
         pystray.MenuItem(AUTOSTART_LABEL, toggle_autostart,
                          checked=lambda i: autostart.is_enabled()),
         pystray.MenuItem("Abrir log", lambda icon, item: paths.open_path(paths.log_path())),
+        pystray.MenuItem(lambda i: f"Procurar atualizações (versão {__version__})", check_updates),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Sair", quit_app),
     )
@@ -238,6 +256,7 @@ def run_tray() -> int:
     threading.Thread(target=daemon_loop, daemon=True).start()
     threading.Thread(target=plugin_loop, daemon=True).start()
     threading.Thread(target=watcher, daemon=True).start()
+    threading.Thread(target=update_loop, daemon=True).start()
     icon.run()
     stop.set()
     host.stop()

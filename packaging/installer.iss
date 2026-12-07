@@ -1,5 +1,7 @@
 ; Instalador do MiniClaude (por usuário, sem admin)
-#define AppVersion "0.4.1"
+#ifndef AppVersion  ; o build.ps1 passa a do arquivo VERSION
+#define AppVersion "0.0.0"
+#endif
 
 [Setup]
 AppId={{6E1C2B47-5A4D-4D7B-9E51-3F0B8A2C9D11}

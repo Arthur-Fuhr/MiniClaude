@@ -28,6 +28,17 @@ class SerialLink:
         self._ser = None
         self._buf = b""
         self._just_connected = False
+        self._paused = False
+        self.port: str | None = None
+
+    def pause(self) -> None:
+        """Solta a porta (o atualizador vai gravar o firmware) e não reconecta até resume()."""
+        self._paused = True
+        if self._ser is not None:
+            self._drop()
+
+    def resume(self) -> None:
+        self._paused = False
 
     @property
     def connected(self) -> bool:
@@ -36,6 +47,8 @@ class SerialLink:
     def ensure_connected(self) -> bool:
         if self._ser is not None:
             return True
+        if self._paused:
+            return False
         port = self._find()
         if not port:
             return False
@@ -45,6 +58,7 @@ class SerialLink:
             log.debug("não abriu %s: %s", port, e)
             return False
         self._buf = b""
+        self.port = port
         self._just_connected = True
         log.info("conectado em %s", port)
         return True

@@ -3,6 +3,8 @@
 #   miniclaude-hook.exe  -> gancho do Claude Code (console, precisa de stdin)
 import os
 
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
 HERE = os.path.dirname(os.path.abspath(SPEC))
 PC = os.path.join(HERE, "..", "pc")
 
@@ -11,10 +13,15 @@ tray = Analysis([os.path.join(HERE, "entry_tray.py")], pathex=[PC],
                                "miniclaude.fake_sender", "miniclaude.install_hooks", "miniclaude.daemon",
                                "miniclaude.plugin_cli", "miniclaude.plugins_window",
                                "miniclaude.plugins.cs2", "miniclaude.plugins.music",
-                               "miniclaude.plugins.discord",
+                               "miniclaude.plugins.discord", "miniclaude.plugins.teams",
+                               "miniclaude.plugins.weather", "miniclaude.updater",
+                               "miniclaude.permission",
                                "miniclaude.plugins.monitor", "psutil", "pynvml",
                                "winrt.windows.media.control", "winrt.windows.foundation",
-                               "winrt.windows.foundation.collections", "winrt.system"])
+                               "winrt.windows.foundation.collections", "winrt.system",
+                               *collect_submodules("esptool")],
+                # o esptool precisa dos "stubs" (json) pra gravar o firmware do aparelho
+                datas=collect_data_files("esptool"))
 hook = Analysis([os.path.join(HERE, "entry_hook.py")], pathex=[PC],
                 excludes=["tkinter", "PIL", "pystray", "serial"])
 

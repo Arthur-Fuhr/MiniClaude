@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <U8g2lib.h>
 #include <Wire.h>
+#include <string.h>
 
 #include "anim.h"
 #include "apps.h"
@@ -68,13 +69,17 @@ static void apply_settings() {
 
 static AppContext ctx{state, cfg, false, apply_settings};
 
+static const char* const HELLO_LINE = "{\"t\":\"hello\",\"fw\":\"" FW_VERSION "\"}";
+
 static void read_serial(uint32_t now) {
     while (Serial.available()) {
         char c = (char)Serial.read();
         if (c == '\n') {
             if (!line_overflow && line_len) {
                 line[line_len] = '\0';
-                state.apply(line, now);
+                // o PC pergunta quem está aí (atualizador): responde a versão
+                if (strstr(line, "\"t\":\"ping\"")) Serial.println(HELLO_LINE);
+                else state.apply(line, now);
             }
             line_len = 0;
             line_overflow = false;
@@ -96,7 +101,7 @@ void setup() {
     oled.setBusClock(800000);  // I2C rápido: mandar a tela trava o loop menos tempo (o botão é lido mais vezes)
     oled.begin();
     apply_settings();
-    Serial.println("{\"t\":\"hello\",\"fw\":\"" FW_VERSION "\"}");
+    Serial.println(HELLO_LINE);
     boot_start = millis();
 }
 

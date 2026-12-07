@@ -39,6 +39,18 @@ bash packaging/linux/install.sh
 
 Configuração e log ficam em `~/.config/MiniClaude`. Para remover: `bash packaging/linux/uninstall.sh`.
 
+### Atualizações automáticas
+
+- O programa do PC confere a última release do GitHub 1 min depois de abrir e a cada 6 h (ou na bandeja: **Procurar atualizações**). Versão nova: baixa o instalador e instala sozinho; ele fecha e abre o MiniClaude de novo.
+- Ao plugar o aparelho, o PC pergunta a versão do firmware. Se for mais velha que a da release, ou se o aparelho não responder (ESP32 vazio), baixa o firmware da release e grava pela própria USB.
+- A versão fica no arquivo `VERSION` (vale pro programa, firmware e instalador).
+
+### Lançar uma versão
+
+1. Mude o `VERSION` (ex.: `0.6.0`) e o `__version__` em `pc/miniclaude/__init__.py` (um teste confere que são iguais).
+2. Commit, depois `git tag v0.6.0 && git push origin main v0.6.0`.
+3. O GitHub Actions (`.github/workflows/release.yml`) testa, compila o firmware, monta o pacote Linux e o instalador do Windows e publica a release.
+
 ### Pelo terminal (desenvolvimento)
 
 ```powershell

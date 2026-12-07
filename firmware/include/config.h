@@ -15,4 +15,6 @@
 #define SERIAL_BAUD 115200
 #define PC_TIMEOUT_MS 15000UL
 #define MUTE_MS 3600000UL
-#define FW_VERSION "0.3"
+#ifndef FW_VERSION  // vem do arquivo VERSION da raiz (firmware/version.py)
+#define FW_VERSION "dev"
+#endif
