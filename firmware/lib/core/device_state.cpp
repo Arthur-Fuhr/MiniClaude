@@ -131,6 +131,7 @@ bool DeviceState::apply(const char* json_line, uint32_t now_ms) {
             perm.id = id;
             copy_str(perm.tool, sizeof perm.tool, doc["tool"] | "?");
             copy_str(perm.txt, sizeof perm.txt, doc["txt"] | "");
+            copy_str(perm.q, sizeof perm.q, doc["q"] | "Pode continuar?");
             int s = doc["s"] | 25;
             perm.secs = (uint32_t)(s < 1 ? 1 : s > 120 ? 120 : s);
             perm.start_ms = now_ms;

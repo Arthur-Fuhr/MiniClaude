@@ -17,7 +17,7 @@ from .protocol import perm_msg
 log = logging.getLogger(__name__)
 
 WAIT_S = 25          # quanto o gancho espera o botão (o timeout do gancho é maior: 30 s)
-TEXT_MAX = 60
+TEXT_MAX = 100  # 4 linhas de 25 letras na tela do aparelho
 DECISIONS = ("allow", "deny")
 
 
@@ -27,6 +27,22 @@ def _ascii(s: str, n: int) -> str:
     s = "".join(ch for ch in s if 32 <= ord(ch) < 127)
     s = " ".join(s.split())
     return s if len(s) <= n else s[:n - 3] + "..."
+
+
+_QUESTIONS = {"Bash": "Rodar este comando?", "Edit": "Alterar este arquivo?",
+              "MultiEdit": "Alterar este arquivo?", "Write": "Criar/gravar arquivo?",
+              "NotebookEdit": "Alterar o notebook?", "Read": "Ler este arquivo?",
+              "WebFetch": "Abrir este site?", "WebSearch": "Pesquisar na web?",
+              "Agent": "Chamar um agente?", "Task": "Chamar um agente?"}
+
+
+def question(tool: str) -> str:
+    """Pergunta curta pra faixa de cima do aparelho (até 21 letras)."""
+    q = _QUESTIONS.get(tool)
+    if q:
+        return q
+    short = tool.split("__")[-1] if tool.startswith("mcp__") else tool
+    return _ascii(f"Usar {short}?", 21)
 
 
 def summary(event: dict) -> tuple[str, str]:
@@ -72,6 +88,7 @@ class PermissionBroker:
         with self._lock:
             self._waiting[pid] = slot
             self._outbox.append(perm_msg({"id": pid, "tool": tool, "txt": text,
+                                          "q": question(str(event.get("tool_name") or "?")),
                                           "s": int(self.wait_s)}))
         log.info("permissão %d: %s pedida no aparelho", pid, tool)
         slot["ev"].wait(self.wait_s)

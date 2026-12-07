@@ -16,7 +16,15 @@ def test_summary_per_tool():
     assert summary({"tool_name": "mcp__github__create_issue",
                     "tool_input": {"title": "x"}}) == ("create_issue", "title=x")
     tool, text = summary({"tool_name": "Bash", "tool_input": {"command": "x" * 200}})
-    assert len(text) == 60 and text.endswith("...")
+    assert len(text) == 100 and text.endswith("...")
+
+
+def test_question_per_tool():
+    from miniclaude.permission import question
+    assert question("Bash") == "Rodar este comando?"
+    assert question("WebFetch") == "Abrir este site?"
+    assert question("mcp__github__create_issue") == "Usar create_issue?"
+    assert len(question("mcp__x__" + "a" * 50)) <= 21
 
 
 def answer_later(broker, answer, delay=0.05):
@@ -43,6 +51,7 @@ def test_broker_pc_choice_and_timeout_clears_screen():
     assert b2.ask({"tool_name": "Bash"}) is None
     msgs = [json.loads(m) for m in b2.take_messages()]
     assert msgs[0]["tool"] == "Bash" and msgs[0]["s"] == 0
+    assert msgs[0]["q"] == "Rodar este comando?"
     assert msgs[1] == {"t": "perm", "id": msgs[0]["id"], "end": 1}
 
 

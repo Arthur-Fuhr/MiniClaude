@@ -72,7 +72,8 @@ struct DeviceState {
         bool active = false;
         uint16_t id = 0;
         char tool[17] = "";
-        char txt[61] = "";
+        char txt[101] = "";
+        char q[22] = "";    // pergunta da faixa de cima ("Rodar este comando?")
         uint32_t start_ms = 0;
         uint32_t secs = 0;  // quanto o PC espera
     };
