@@ -43,7 +43,8 @@ uint8_t setting_sanitize(uint8_t id, int value) {
 }
 
 const char* SettingsMenu::item_label(uint8_t i) const {
-    if (page_ == Page::Extras) return i == EXTRA_GAME ? "Jogo do pulo" : "Voltar";
+    if (page_ == Page::Extras)
+        return i == EXTRA_GAME ? "Jogo do pulo" : i == EXTRA_TUNES ? "Musiquinhas" : "Voltar";
     if (i == ACCOUNT) return "Conta";
     if (i == EXTRAS) return "Extras";
     if (i == BACK) return "Voltar";
@@ -72,6 +73,7 @@ SettingsMenu::Action SettingsMenu::hold(Settings& s, uint32_t now_ms) {
     last_ms_ = now_ms;
     if (mode_ == Mode::List && page_ == Page::Extras) {
         if (cursor_ == EXTRA_GAME) return Action::Game;
+        if (cursor_ == EXTRA_TUNES) return Action::Tunes;
         page_ = Page::Main;
         cursor_ = EXTRAS;
     } else if (mode_ == Mode::List) {

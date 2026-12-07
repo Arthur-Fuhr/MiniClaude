@@ -1,5 +1,5 @@
 // App "Configurações" (gerais, valem pro aparelho todo): Volume, Brilho, Luz, Conta, Extras
-// com o jogo do pulo e Voltar. O que é de cada app fica nos ajustes dele (prefs.h). Navegação em settings.h.
+// com o jogo do pulo e as Musiquinhas, e Voltar. O que é de cada app fica nos ajustes dele (prefs.h). Navegação em settings.h.
 // "Voltar" (ou 1 min sem botão) volta pro menu de apps.
 #include <Arduino.h>
 #include <math.h>
@@ -8,11 +8,13 @@
 #include "feedback.h"
 #include "game.h"
 #include "settings_store.h"
+#include "tunes_screen.h"
 #include "ui.h"
 
 static SettingsMenu menu;
 static Game game;
-static bool playing = false;
+static bool playing = false;  // jogo do pulo aberto
+static bool tunes = false;    // Musiquinhas abertas
 static uint32_t game_last = 0;
 static uint32_t best = 0;  // recorde (salvo na NVS)
 static bool best_loaded = false;
@@ -38,10 +40,16 @@ static void open(AppContext&, uint32_t now_ms) {
         best_loaded = true;
     }
     playing = false;
+    tunes = false;
     menu.open(now_ms);
 }
 
 static AppResult button(AppContext& c, ButtonEvent ev, uint32_t now_ms) {
+    if (tunes) {
+        tunes = tunes_button(ev, now_ms);  // false = voltou pras Extras
+        menu.touch(now_ms);
+        return AppResult::Stay;
+    }
     if (playing) {
         // Jogando: clique pula (ou recomeça), segurar volta pro Extras.
         if (ev == ButtonEvent::Short) game.press();
@@ -68,6 +76,10 @@ static AppResult button(AppContext& c, ButtonEvent ev, uint32_t now_ms) {
             game.reset(esp_random());
             game_last = now_ms;
             break;
+        case SettingsMenu::Action::Tunes:
+            tunes = true;
+            tunes_open();
+            break;
         case SettingsMenu::Action::Exit:
             return AppResult::Exit;
         default:
@@ -91,12 +103,17 @@ static AppResult update(AppContext& c, uint32_t now_ms) {
         }
         menu.touch(now_ms);
     }
+    if (tunes) {
+        tunes_update(now_ms);
+        menu.touch(now_ms);
+    }
     if (menu.update(now_ms)) return AppResult::Exit;  // 1 min sem botão: fecha sem salvar
     return menu.is_open() ? AppResult::Stay : AppResult::Exit;
 }
 
 static void draw(U8G2& g, AppContext& c, uint32_t now_ms) {
-    if (playing) ui_game(g, game, best, now_ms);
+    if (tunes) tunes_draw(g, c, now_ms);
+    else if (playing) ui_game(g, game, best, now_ms);
     else ui_settings(g, c.state, now_ms, c.muted, c.cfg, menu);
 }
 

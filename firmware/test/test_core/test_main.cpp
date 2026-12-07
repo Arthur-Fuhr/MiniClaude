@@ -434,9 +434,14 @@ void test_menu_extras_page_and_game() {
     TEST_ASSERT_TRUE(m.hold(s, 3) == SettingsMenu::Action::Game);  // abre o jogo
     TEST_ASSERT_TRUE(m.is_open());                                 // menu continua por baixo
     m.click(4);
+    TEST_ASSERT_EQUAL(SettingsMenu::EXTRA_TUNES, m.cursor());
+    TEST_ASSERT_EQUAL_STRING("Musiquinhas", m.item_label(SettingsMenu::EXTRA_TUNES));
+    TEST_ASSERT_TRUE(m.hold(s, 4) == SettingsMenu::Action::Tunes);  // abre as musiquinhas
+    m.click(5);
     TEST_ASSERT_EQUAL(SettingsMenu::EXTRA_BACK, m.cursor());
     m.click(5);
     TEST_ASSERT_EQUAL(0, m.cursor());                              // dá a volta
+    m.click(6);
     m.click(6);
     TEST_ASSERT_TRUE(m.hold(s, 7) == SettingsMenu::Action::None);  // Voltar das Extras
     TEST_ASSERT_TRUE(m.page() == SettingsMenu::Page::Main);

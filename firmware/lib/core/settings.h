@@ -7,7 +7,7 @@
 //   tela CONFIG  --segurar-->  lista
 //   lista: clique desce o cursor; segurar entra na opção (ou em "Extras", ou sai em "Voltar")
 //   opção: clique muda o valor; segurar confirma (salva) e volta pra lista
-//   Extras: lista com o jogo do pulo e "Voltar"
+//   Extras: lista com o jogo do pulo, as Musiquinhas e "Voltar"
 //
 // Pra acrescentar uma opção: novo id antes de SET_COUNT e uma linha em settings.cpp
 // (nome, chave de gravação, valores e valor padrão). Menu, tela e gravação já usam a tabela.
@@ -41,15 +41,16 @@ public:
     static constexpr uint8_t EXTRAS = SET_COUNT + 1;
     static constexpr uint8_t BACK = SET_COUNT + 2;
     static constexpr uint8_t ITEMS = SET_COUNT + 3;
-    // Página Extras: o jogo e "Voltar".
+    // Página Extras: o jogo, as musiquinhas e "Voltar".
     static constexpr uint8_t EXTRA_GAME = 0;
-    static constexpr uint8_t EXTRA_BACK = 1;
-    static constexpr uint8_t EXTRA_ITEMS = 2;
+    static constexpr uint8_t EXTRA_TUNES = 1;
+    static constexpr uint8_t EXTRA_BACK = 2;
+    static constexpr uint8_t EXTRA_ITEMS = 3;
     static constexpr uint32_t TIMEOUT_MS = 60000;    // 1 min parado: fecha sem salvar
 
     enum class Mode : uint8_t { Closed, List, Edit };
     enum class Page : uint8_t { Main, Extras };
-    enum class Action : uint8_t { None, Saved, Exit, Game, Account };
+    enum class Action : uint8_t { None, Saved, Exit, Game, Tunes, Account };
 
     void open(uint32_t now_ms);
     void close() { mode_ = Mode::Closed; }
