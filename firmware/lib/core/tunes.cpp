@@ -109,6 +109,7 @@ bool TunePlayer::step(uint32_t now_ms, uint32_t& freq, uint16_t& beat) {
     beat = 0;
     if (index < 0) return false;
     const Tune& t = TUNES[index];
+    if ((int32_t)(now_ms - start_ms) < 0) return true;  // ainda não começou (espera o bipe)
     uint32_t el = now_ms - start_ms;
     beat = (uint16_t)(el / (t.step_ms * 4u));
     uint32_t at = 0;
@@ -128,6 +129,7 @@ bool TunePlayer::step(uint32_t now_ms, uint32_t& freq, uint16_t& beat) {
 uint16_t TunePlayer::progress(uint32_t now_ms) const {
     if (index < 0) return 0;
     uint32_t len = tune_length_ms(TUNES[index]);
+    if ((int32_t)(now_ms - start_ms) < 0) return 0;
     uint32_t el = now_ms - start_ms;
     return (uint16_t)(len ? (el >= len ? 1000 : el * 1000 / len) : 0);
 }

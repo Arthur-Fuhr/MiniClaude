@@ -54,6 +54,19 @@ void test_player_plays_gaps_and_stops() {
     TEST_ASSERT_EQUAL(0, p.progress(end));
 }
 
+void test_player_waits_until_start() {
+    TunePlayer p;
+    uint32_t f;
+    uint16_t beat;
+    p.play(0, 1150);  // começa 150 ms depois (bipe do botão)
+    TEST_ASSERT_TRUE(p.step(1000, f, beat));
+    TEST_ASSERT_EQUAL_UINT32(0, f);
+    TEST_ASSERT_TRUE(p.playing());
+    TEST_ASSERT_EQUAL(0, p.progress(1000));
+    TEST_ASSERT_TRUE(p.step(1150, f, beat));
+    TEST_ASSERT_EQUAL_UINT32(tune_freq(64), f);
+}
+
 void test_play_out_of_range_stays_stopped() {
     TunePlayer p;
     p.play(TUNE_COUNT, 0);
@@ -65,6 +78,7 @@ int main(int, char**) {
     RUN_TEST(test_freq_table);
     RUN_TEST(test_all_tunes_sane);
     RUN_TEST(test_player_plays_gaps_and_stops);
+    RUN_TEST(test_player_waits_until_start);
     RUN_TEST(test_play_out_of_range_stays_stopped);
     return UNITY_END();
 }
